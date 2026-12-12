@@ -64,7 +64,7 @@ void main(){
     vec3 m=textureGrad(finish,uv,dx,dy).rgb;
     // Desaturate broad enamel panels at inspection distance. The field
     // recognition pass below can still use the full team pigment.
-    vec3 enamelTint=mix(livery,vec3(.255,.267,.276),.38);
+    vec3 enamelTint=mix(livery,vec3(.27,.285,.29),.29);
     vec3 base=mix(paint.rgb,enamelTint,min(1.,paint.a*1.13));
     float dist=length(eye);
     vec3 n=normalize(N),v=normalize(eye);
@@ -80,7 +80,7 @@ void main(){
         vec2 coord=localPos.xz+localPos.y*vec2(.41,-.86);
         vec2 detail=localPos.xy+localPos.z*vec2(-.72,.56);
         vec3 masks=texture(field,coord/54.+finishParams.yz).rgb;
-        vec3 fine=texture(field,detail/17.+finishParams.zy).rgb;
+        vec4 fine=texture(field,detail/17.+finishParams.zy);
         float enamel=(1.-smoothstep(.56,.82,m.g))*(1.-step(.1,m.r))*smoothstep(.17,.35,paint.g);
         float exposed=1.-smoothstep(.08,.32,m.r);
         float grit=fine.b-.5;
@@ -95,8 +95,16 @@ void main(){
         float deposits=sq(1.-accessLight)*exposed*closeup;
         base*=mix(vec3(1.),vec3(.68,.62,.54),deposits);
         rough+=.22*deposits;
-        base*=mix(vec3(1.),vec3(.90,.915,.92),patch);
+        base*=mix(vec3(1.),vec3(.78,.81,.82),patch);
         base*=1.+(stain*.22+grit*.12)*exposed*closeup;
+        // Scuffed enamel first exposes a dark undercoat. Deep cuts reach
+        // metal and catch the same sun and local lights as unpainted steel.
+        float scuff=closeup*enamel*accessLight*fine.a;
+        float chip=smoothstep(.23,.71,scuff);
+        base=mix(base,vec3(.16,.175,.18),min(.8,scuff*1.75));
+        base=mix(base,vec3(.56,.54,.48),chip);
+        m.g=mix(m.g,.91,chip);
+        rough=mix(rough,.35,chip);
         float height=cameraPos.y-eye.y-finishParams.x;
         dust=1.-smoothstep(1.,10.,height+stain*11.+grit*4.);
         dust*=exposed*closeup*(.41+.28*stain);
@@ -106,7 +114,7 @@ void main(){
         vec3 dpdx=dFdx(-eye),dpdy=dFdy(-eye);
         vec3 rx=cross(dpdy,n),ry=cross(n,dpdx);
         float det=dot(dpdx,rx);
-        float relief=.005*grit+.012*m.g+.012*stain;
+        float relief=.008*grit+.012*m.g+.014*stain-.026*scuff;
         vec3 slope=(dFdx(relief)*rx+dFdy(relief)*ry)*sign(det)/max(1.e-7,abs(det));
         n=normalize(n-closeup*slope/max(1.,length(slope)*16.));
     }

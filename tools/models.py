@@ -60,7 +60,26 @@ def field_finish():
     mask=np.clip((pattern-.23)*30+.5,0,1)
     oxide=octave(18)*.54+octave(5)*.38+octave(1.5)*.22
     grain=octave(.42)*.75+octave(1.7)*.63+octave(4)*.34
-    data=np.stack([mask,.5+oxide*.29,.5+grain*.18],axis=2)
+    # Scrapes run across panel boundaries at a consistent scale. Keep the
+    # original three masks and pack the exposed primer into the spare channel.
+    abrasion=Image.new('L',(size,size))
+    draw=ImageDraw.Draw(abrasion)
+    for start in rng.uniform(0,size,(84,2)):
+        theta=rng.choice((0,pi/2))+rng.normal(0,.31)
+        direction=np.array([cos(theta),sin(theta)])
+        tangent=np.array([-direction[1],direction[0]])
+        length=rng.uniform(10,66)
+        for _ in range(rng.integers(1,5)):
+            a=start+tangent*rng.normal(0,2.3)+direction*rng.normal(0,5)
+            b=a+direction*length*rng.uniform(.24,1)+tangent*rng.normal(0,.64)
+            opacity=int(rng.integers(100,256))
+            for x in (-size,0,size):
+                for y in (-size,0,size):
+                    draw.line((*(a+[x,y]),*(b+[x,y])),opacity)
+    # Break up the stroke along its length, with a few deeper chips.
+    cuts=np.asarray(abrasion)/255 * np.clip(.72+.30*grain+.26*oxide,0,1)
+    chips=np.clip((octave(2.7)+.6*grain-2.72)*2.1,0,1)
+    data=np.stack([mask,.5+oxide*.29,.5+grain*.18,np.maximum(cuts,chips)],axis=2)
     Image.fromarray(np.uint8(np.clip(data*255,0,255))).save(ROOT/'unittextures/field.png')
 
 

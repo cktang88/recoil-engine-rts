@@ -22,6 +22,21 @@ def sites(width):
     return [tuple(map(int, row.split())) for row in rows.splitlines()]
 
 
+def deployment(width):
+    probe = f"Game={{mapSizeX={width},mapSizeZ={width}}}\n" + """
+        local cfg = dofile('games/CalderaCommand.sdd/config.lua')
+        for _,name in ipairs(cfg.units) do
+            local r=cfg.roster[name]
+            print(name,r.view[1],r.view[2],r.radius)
+        end
+    """
+    rows = check_output(['lua5.1', '-e', probe], cwd=MAPS.parent, text=True)
+    for row in rows.splitlines():
+        name, x, z, radius = row.split()
+        for i in (int(x), width-int(x)):
+            yield name, i, int(z), int(radius)
+
+
 def reachable(h, start, step):
     # A conservative check for continuous gentle ground. Recoil tests
     # separately account for footprints, map features and other units.
@@ -70,6 +85,16 @@ class Terrain(unittest.TestCase):
                     i, j = x//step, z//step
                     self.assertTrue(access[j, i], (x, z))
                     self.assertLess(np.ptp(h[j-6:j+7, i-6:i+7]), 1, (x,z))
+
+                # Both armies use these exact pads for inspection and play.
+                pads = list(deployment(nx*step))
+                self.assertEqual(len(pads), 44)
+                for i, (unit, x, z, r) in enumerate(pads):
+                    ground = h[(z-r)//step:(z+r)//step+2, (x-r)//step:(x+r)//step+2]
+                    self.assertLess(np.ptp(ground), 1, (unit, x, z))
+                    self.assertTrue(access[z//step, x//step], (unit, x, z))
+                    for other, a, b, radius in pads[:i]:
+                        self.assertGreater((x-a)**2+(z-b)**2, (r+radius)**2, (unit, other))
 
                 # A stale 8x8 texture index or tile atlas can pass all the
                 # height checks, but leaves black squares in the game.

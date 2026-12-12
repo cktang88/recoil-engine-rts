@@ -482,14 +482,21 @@ function Update(dt)
     local a=f[6]+orbit+math.sin(clock*.14)*.15
     local pitch=f[5]
     local distance=f[4]*zoom+2*math.sin(clock*.21)
-    local along=f[3]/math.tan(pitch-math.pi/2)
+    local focus=f[3]
+    if f[7] and not clean then
+      -- Leave room for the lower portrait tray and narrow displays.
+      distance=distance*math.max(1,1.51*vsy/vsx)
+      focus=focus-distance*.053
+    end
+    local along=focus/math.tan(pitch-math.pi/2)
     local lateral=clean and 0 or distance*math.min(.30,.128*vsx/vsy)
-    -- Center the raised overhang in the free space to the right of the menu.
-    if not clean and units[preview]=="breaker" then lateral=lateral*.65 end
+    -- An overhang changes sides during an orbit. Keep the silhouette
+    -- centered even when the player hides the deployment menu.
+    lateral=lateral+(f[7] or 0)*math.sin(a)
     local x=f[1]+along*math.sin(a)-lateral*math.cos(a)
     local z=f[2]-along*math.cos(a)-lateral*math.sin(a)
     -- The lateral offset can land on a slope. Always frame the actual pad.
-    camera(x,z,distance+math.sqrt(f[3]^2+along^2),pitch,a,nil,nil,S.GetGroundHeight(f[1],f[2]))
+    camera(x,z,distance+math.sqrt(focus^2+along^2),pitch,a,nil,nil,S.GetGroundHeight(f[1],f[2]))
     return
   end
   if winner>=0 or paused then return end

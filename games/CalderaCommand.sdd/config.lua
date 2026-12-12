@@ -8,9 +8,18 @@ local nodes={{1776,1872},{4368,1872},{3072,3072},{1776,4272},{4368,4272}}
 for _,p in ipairs(nodes) do p[1],p[2]=p[1]*scale,p[2]*scale end
 
 -- Keep the display pads in formation relative to the western Citadel.
--- Only the position changes with the map. Camera range and unit scale stay fixed.
+-- The two 12x12 maps have only 300 units of flat ground behind the
+-- Citadel. Spread the rear line along the apron instead of into the ridge.
+local compactPads = {
+  pike={-186,-306}, locust={-189,-161}, anvil={-204,315},
+  harrow={-182,-445}, breaker={157,411}, warden={-171,441},
+  skate={150,-410}, osprey={-15,167},
+}
+-- View fields after the pad coordinates are height, distance, pitch, yaw
+-- and optional lateral framing allowance for asymmetrical equipment.
 local units, roster, cost = {}, {}, {}
 local function unit(name, role, size, price, seconds, radius, height, tactic, dx, dz, ...)
+  if width==6144 and compactPads[name] then dx,dz=unpack(compactPads[name]) end
   units[#units+1]=name
   cost[name]=price
   roster[name]={role=role,size=size,seconds=seconds,radius=radius,height=height,
@@ -45,27 +54,27 @@ unit("titan","Breakthrough mech","Colossal",560,27,57,121,
   "Twin heavy salvos. Slow and vulnerable to flanks.",400,-448,57,249,2.045,-2.53)
 
 unit("pike","Pursuit tank","Light",72,5,20,17,
-  "Quick laser passes. Chase retreating armor.",-165,-269,9,80,2.13,-1.06)
+  "Quick laser passes. Chase retreating armor.",-165,-269,9,88,2.13,-1.06,7)
 unit("jackal","Thermal car","Light",55,4,19,18,
-  "Rush into heat range before the enemy can reload.",-158,0,10,79,2.10,-1.12)
+  "Rush into heat range before the enemy can reload.",-158,0,11,83,2.10,-1.12,4)
 unit("lynx","Raider mech","Light",39,3,17,39,
-  "Fast burst fire. Raid unguarded mines.",-155,220,21,94,2.07,-1.14)
+  "Fast burst fire. Raid unguarded mines.",-155,220,22,99,2.07,-1.14,13)
 unit("locust","Shock spider","Light",90,6,18,21,
-  "Stun a pack to open a path for raiders.",-298,-165,10,82,2.22,-1.10)
+  "Stun a pack to open a path for raiders.",-298,-165,11,87,2.22,-1.10,6)
 
 unit("anvil","Assault tank","Heavy",255,14,36,32,
-  "Lead a charge. Absorb fire for lighter escorts.",-312,175,17,147,2.15,-1.11)
+  "Lead a charge. Absorb fire for lighter escorts.",-312,175,17,166,2.15,-1.11,18)
 unit("harrow","Riot spider","Heavy",295,17,34,40,
-  "Hold for 2s to brace and take 30% less damage.",-480,-180,19,139,2.19,-1.13)
+  "Hold for 2s to brace and take 30% less damage.",-480,-180,21,153,2.19,-1.13,10)
 unit("breaker","Barrage gun","Superheavy",405,22,46,42,
-  "Saturate a distant position. Needs a screen.",-483,165,30,188,2.16,-1.22)
+  "Saturate a distant position. Needs a screen.",-483,165,30,198,2.16,-1.22,16)
 unit("warden","Flak carrier","Medium",140,8,31,39,
-  "Prioritizes aircraft. Escort the slow siege line.",-184,411,20,134,2.12,-1.31)
+  "Prioritizes aircraft. Escort the slow siege line.",-184,411,21,151,2.12,-1.31,12)
 
 unit("skate","Missile hover","Light",118,7,25,19,
-  "Launch a tracking rocket, then pull back.",-167,-437,10,103,2.17,-1.16)
+  "Launch a tracking rocket, then pull back.",-167,-437,11,105,2.17,-1.16,2)
 unit("osprey","Gunship","Heavy",305,17,41,29,
-  "Sustained fire from above. Keep clear of flak.",-269,20,15,156,2.14,-1.04)
+  "Sustained fire from above. Keep clear of flak.",-269,20,15,157,2.14,-1.04,3)
 
 roster.arc.air,roster.osprey.air=true,true
 

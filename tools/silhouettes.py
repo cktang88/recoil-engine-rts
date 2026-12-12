@@ -51,7 +51,7 @@ def silhouette(directory, name, rest, width=144):
 
 
 def sheet(path, prior=None):
-    old = (Path(prior), 0) if prior else None
+    old = (Path(prior), -.46) if prior else None
     images = [(ROOT/'objects3d', -.46)]
     if old:
         images.insert(0,old)
@@ -72,7 +72,7 @@ def sheet(path, prior=None):
             y = 90+group*(162*len(images)+52)+r*162
             if column == 0:
                 draw.line((38,y-13,1132,y-13),'#30414a')
-                label(40,y+71,'ALPHA 6' if directory==prior else 'ALPHA 7',27,
+                label(40,y+71,'ALPHA 7' if directory==prior else 'ALPHA 8',27,
                       '#aab6c1' if r==0 and old else '#5edce8')
             outline = silhouette(directory,name,angle)
             outlines[name] = np.array(outline)>127

@@ -8,14 +8,16 @@ import numpy as np
 from bastion import anchor_rim, frame
 from models import WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW, GOLD, RED, LIGHT, NAVY
 from surface import Surface, xy
+from needle import shell
 from wisp import chine, foil, turbine
 
 
 def swivel(m,pos,lift,w):
     """Drop or raise the trunnion clear of the body before adding its slide."""
     t=m.child('turret',pos)
+    base=min(w,8.54)
     for k,r,h,col in [(0,1.12,.22,DARK),(.14,.99,.12,STEEL),(.28,1,.23,ARMOR)]:
-        t.disc((0,k*lift,0),r*w,h*w,col,n=32)
+        t.disc((0,k*lift,0),r*base,h*base,col,n=32)
     for s in (-1,1):
         x=s*.86*w
         t.box((x,lift*.66,0),(.33*w,abs(lift)*1.12,.99*w),GRAY,.24)
@@ -26,44 +28,56 @@ def swivel(m,pos,lift,w):
 
 
 def round_model(p):
-    """White ceramic body, amber collar and dark seeker under a clear cap."""
-    p.loft([(0,0,-8.3,1.35,1.35),(0,0,-7.1,1.78,1.78),
-            (0,0,5.42,1.78,1.78),(0,0,7.49,1.56,1.56),
-            (0,0,8.94,1.18,1.18)],WHITE,24,1)
-    p.disc((0,0,-8.27),1.52,1.31,DARK,'z',20,taper=1.08)
-    p.disc((0,0,-8.91),1.04,.21,BLACK,'z',20)
-    p.disc((0,0,5.16),1.82,1.52,GOLD,'z',24,taper=.99)
-    p.loft([(0,0,8.52,1.34,1.34),(0,0,9.89,1.02,1.02),
-            (0,0,11.62,.48,.48),(0,0,11.95,.19,.19)],DARK,20,1)
-    for j in range(4):
-        with frame(p,(0,0,0),(0,0,pi/4+j*pi/2)):
-            foil(p,1,GRAY,[(1.29,0,-2.5,-8.66,.34),(2.95,0,-6.74,-8.67,.15)])
-            foil(p,1,WHITE,[(1.48,0,4.03,1.04,.28),(2.45,0,1.91,1.05,.12)])
+    """A row of three amber-banded ceramic bodies sits in hexagonal housings."""
+    p.loft([(0,0,-10.23,1.91,1.91),(0,0,-8.64,2.27,2.27),
+            (0,0,10.53,2.27,2.27),(0,0,12.14,2.14,2.14),
+            (0,0,14.73,1.46,1.46)],WHITE,28,1)
+    p.disc((0,0,-10.11),2.11,1.56,DARK,'z',24,taper=1.07)
+    p.disc((0,0,-10.9),1.71,.23,BLACK,'z',20)
+    p.disc((0,0,10.78),2.29,1.17,GOLD,'z',24,taper=.99)
+    p.disc((0,0,9.94),2.31,.22,ARMOR,'z',24)
+    p.loft([(0,0,13.49,1.87,1.87),(0,0,14.94,1.41,1.41),
+            (0,0,16.68,.67,.67),(0,0,17.06,.29,.29)],DARK,24,1)
+    p.disc((0,0,13.52),1.94,.28,STEEL,'z',24,taper=.93)
 
 
 def launcher(m):
-    # The two spare rounds rest either side of the raised center guide.
-    # Only the firing position recoils. All three share pitch and traverse.
-    p=swivel(m,(0,8.97,-3.91),6.4,6.92)
-    chine(p,ARMOR,[(-10.62,0,6.69,-3.02,-.61),(-6.76,0,8.56,-3.47,-1.13),
-                   (3.15,0,8.44,-3.23,-1.19),(8.58,0,3.47,-2.83,-1.23)])
-    for s in (-1,1):
-        with frame(p,(s*5.97,-.55,-2.1)):
-            p.box((0,-1.83,-.84),(5.38,1.28,13.18),DARK,.23)
-            round_model(p)
-            p.loft([(2.59*s,-.63,-8.21,.4,.82),(2.77*s,-.26,-5.98,.58,1.83),
-                    (2.69*s,-.42,-.24,.57,1.94),(2.74*s,-.82,5.27,.32,.87)],TEAM,12,.5)
-            for z in (-2.22,3.46):
-                p.disc((0,0,z),1.91,.56,ARMOR,'z',24)
-        p.tube([(s*3.17,-2.32,-8.46),(s*3.18,-.32,-7.51),
-                (s*3.11,.11,-5.36),(s*2.82,-1.42,6.24)],.36,STEEL,10)
-    p.box((0,-1.81,.76),(4.71,1.02,16.51),DARK,.21)
-    p.disc((0,0,-8.31),2.18,1.48,ARMOR,'z',24)
-    p.disc((0,0,-2.48),1.99,1.06,STEEL,'z',24)
+    # Two reserve cassettes flank the raised central guide. The yoke
+    # carries a single center slide and staggered outboard housings.
+    p=swivel(m,(0,8.97,-2.16),7.37,10.18)
+    shell(p,[(0,-.81,-12.4,8.91,2.69,1.28),(0,-.83,-9.63,10.21,3.41,1.33),
+             (0,-.84,2.68,10.63,3.31,1.87),(0,-1.67,8.38,9.83,1.74,1.01)],ARMOR)
+    for s in (-1,0,1):
+        with frame(p,(s*7.07,0 if not s else -.42,0 if not s else -1.21)):
+            shell(p,[(0,0,-11.12,2.97,2.91,1.24),(0,0,-9.43,3.46,3.44,1.26),
+                     (0,0,7.11,3.38,3.36,1.17),(0,0,9.22,3.12,3.06,1.17)],NAVY)
+            for z in (-9.34,6.28):
+                shell(p,[(0,0,z-.61,3.56,3.59,1.15),(0,0,z+.61,3.56,3.59,1.15)],DARK)
+                p.box((0,3.63,z),(2.39,.29,1.32),GRAY,.09)
+                for a in (-1,1):
+                    p.disc((a*.74,3.82,z),.16,.19,STEEL,n=6,bevel=0)
+            p.disc((0,0,9.15),3.17,1.36,ARMOR,'z',8,bevel=0)
+            with frame(p,(0,0,9.88),(pi/2,0,0)):
+                p.ring((0,0,0),3.24,.52,.71,WHITE,n=8,brace=True)
+                p.disc((0,-.23,0),2.72,.51,BLACK,n=12,bevel=0)
+            shell(p,[(0,3.16,-8.47,2.14,.37,.19),(0,3.32,-7.13,2.53,.71,.31),
+                     (0,3.35,4.27,2.51,.71,.33),(0,3.2,5.43,2.19,.42,.21)],
+                  WHITE if not s else TEAM)
+            p.vents(0,4.04,-4.73,3.76,4.11,5)
+            p.hatch(0,4.08,1.21,3.64,5.04,GRAY if not s else WHITE)
+            if s:
+                round_model(p)
+                p.box((s*3.28,.07,2.76),(1.39,5.71,9.12),TEAM,.18)
+                p.box((s*3.89,.06,4.28),(.43,4.76,4.83),WHITE,.18)
+                p.box((s*4.18,.12,4.28),(.21,3.76,2.94),DARK,.15)
+                for z in (-.87,1.21):
+                    p.box((s*4.27,0,4.21+z),(.21,3.18,.33),STEEL,.12)
+                p.pivot(s*3.45,.32,-3.94,3.05,s)
+                p.strut((s*4.28,-2.27,-9.34),(s*4.28,-2.27,5.16),.26,DARK)
     d=p.child('slide',(0,0,0))
     round_model(d)
     anchor_rim(d)
-    d.child('muzzle',(0,0,12.))
+    d.child('muzzle',(0,0,17.12))
 
 
 def lift_well(m,s):
@@ -101,6 +115,52 @@ def lift_well(m,s):
                    (24.12,7.23,6.28,3.44,.88)])
 
 
+def deck_plates(m,s):
+    """Skate bow plating, pressure-duct access and rim-replacement panels."""
+    # The segmented intake liner is removable from above. Attach each
+    # scalloped part to the dark load ring at the two ends of its arc.
+    x,z=s*16.79,1.12
+    m.ring((x,8.53,z),8.41,2.25,.51,DARK,48)
+    for j in range(6):
+        start=j*tau/6+.024
+        stop=(j+1)*tau/6-.024
+        sections=[]
+        for angle in np.linspace(start,stop,9):
+            sections.append([(x+u*cos(angle),v,z+u*sin(angle)) for u,v in
+                              [(6.54,8.58),(6.54,9.02),(6.73,9.13),(8.12,9.13),
+                               (8.3,8.96),(8.3,8.58)]])
+        m.hull((0,0,0),sections,TEAM if j in (0,3) else WHITE)
+        for a in (start+.09,stop-.09):
+            m.disc((x+7.43*cos(a),9.14,z+7.43*sin(a)),.19,.16,ARMOR,n=6,bevel=0)
+    m.disc((x,8.91,z),.63,.26,STEEL,n=16)
+    m.disc((x,9.11,z),.39,.23,GOLD,n=6,bevel=0)
+    # Vent the aft drive above its outlet. The light plate protects the
+    # intake plumbing on the inner edge of each rudder.
+    with frame(m,(16.11*s,10.64,-12.57),(.046,-.12*s,0)):
+        m.box((0,0,0),(6.53,.77,7.46),DARK,.21)
+        m.box((0,.37,0),(6.26,.38,7.11),WHITE,.18)
+        m.vents(0,.61,.13,4.79,5.31,6)
+    # The shoulder cap overlaps the blue and the tub beneath it. The
+    # leading edge remains dark, giving the lip a consistent thickness.
+    shell(m,[(10.02*s,8.13,8.51,3.97,.56,.32),(12.43*s,8.42,10.34,5.37,.54,.31),
+             (9.54*s,8.28,14.06,4.93,.51,.27),(6.43*s,7.79,19.13,2.74,.28,.15)],WHITE)
+    with frame(m,(10.78*s,8.98,12.64),(.08,-s*.52,0)):
+        m.box((0,.03,0),(5.11,.31,3.62),ARMOR,.16)
+        m.box((0,.18,0),(4.62,.24,3.14),GRAY,.14)
+        m.tube([(-.9,.32,0),(-.81,.73,0),(.81,.73,0),(.9,.32,0)],.11,STEEL,8)
+        for dx in (-1.73,1.73):
+            m.disc((dx,.36,0),.14,.18,DARK,n=6,bevel=0)
+    m.strut((s*14.68,8.88,11.26),(s*8.18,8.41,18.07),.18,ARMOR,n=8)
+    m.tube([(s*8.04,6.52,19.83),(s*7.22,6.18,20.84),
+            (s*6.72,5.92,21.83),(s*6.41,6.41,21.34)],.19,GOLD,8)
+    # Overlapping armor fingers cover the open side skirts.
+    for j in range(4):
+        a=(j-1.5)*.42
+        with frame(m,(x+s*8.27*cos(a),5.31,z+8.27*sin(a)),(0,-s*a,0)):
+            m.box((0,0,0),(.62,3.84,3.28),ARMOR,.24,slope=1.27)
+            m.box((s*.32,.47,0),(.26,2.06,2.97),NAVY,.17)
+
+
 def skate():
     m=Surface()
     # A continuous rubber air dam and a single unbroken chisel-shaped prow.
@@ -119,8 +179,12 @@ def skate():
                   (16.76,0,3.17,7.27,8.44)])
     chine(m,NAVY,[(3.81,0,5.42,8.28,9.22),(10.37,0,4.91,8.43,9.01),
                   (16.31,0,2.81,7.91,8.64)])
+    with frame(m,(0,9.01,11.09),(.062,0,0)):
+        m.box((0,.14,0),(7.39,.48,6.31),ARMOR,.23)
+        m.vents(0,.39,0,6.15,4.81,6)
     for s in (-1,1):
         lift_well(m,s)
+        deck_plates(m,s)
     # The smoked glass strip under the beak is the sole front-facing sensor.
     m.loft([(0,7.21,19.28,7.73,.71),(0,7.07,21.86,5.28,.81),
             (0,7.03,22.27,4.96,.62)],DARK,16,.43)
@@ -243,23 +307,36 @@ def boom(m,s):
 
 
 def chin_mount(m):
-    p=swivel(m,(0,8.61,21.85),-5.23,3.96)
-    p.loft([(0,0,-5.,1.92,1.64),(0,0,-2.41,2.68,2.46),
-            (0,0,3.14,2.61,2.2),(0,0,5.57,1.9,1.69)],ARMOR,20,.48)
+    # Vented armored chin with a long, independent axial slide.
+    p=swivel(m,(0,8.61,22.08),-4.31,6.24)
+    shell(p,[(0,0,-7.36,3.24,2.71,1.01),(0,0,-3.81,4.66,3.71,1.31),
+             (0,0,4.72,4.48,3.48,1.42),(0,0,9.87,3.09,2.77,1.03)],NAVY)
     for s in (-1,1):
-        p.box((s*2.23,.13,1.32),(1.12,3.67,6.87),TEAM,.26)
-    p.disc((0,0,5.52),1.74,1.37,STEEL,'z',20)
+        shell(p,[(4.08*s,0,-2.48,.61,2.77,.29),(4.23*s,.18,-1.16,1.26,3.24,.72),
+                 (4.11*s,.21,5.43,1.08,3.11,.54),(3.21*s,.28,9.73,.72,2.16,.38)],TEAM)
+        p.box((4.37*s,.21,4.82),(1.21,4.97,8.83),DARK,.19,rot=(0,-s*.16,0))
+        for z in range(6):
+            p.box((s*(5.37-.18*z),.38,1.78+z*1.07),(.39,3.77,.57),GRAY,.09,
+                  rot=(.19,-s*.16,0))
+        p.tube([(s*3.,-1.94,-7.41),(s*5.7,-2.33,-5.51),
+                (s*5.72,-2.43,1.46),(s*4.42,-2.41,5.91)],.39,DARK)
+        p.box((s*3.11,2.78,5.73),(2.11,.73,7.85),WHITE,.14,(.09,-s*.16,0))
+    for z,r,h,c in [(9.46,3.09,2.71,ARMOR),(10.54,3.24,.92,WHITE),(11.16,2.97,.44,DARK)]:
+        p.disc((0,0,z),r,h,c,'z',20)
     d=p.child('slide',(0,0,0))
-    d.disc((0,0,10.09),.95,9.74,DARK,'z',20)
-    for z,r,h,c in [(7.,1.42,.85,ARMOR),(11.82,1.33,.85,GRAY),(14.12,1.38,1.2,ARMOR),
-                    (14.94,1.07,.52,STEEL),(15.29,.86,.28,BLACK)]:
-        d.disc((0,0,z),r,h,c,'z',20)
-    for j in range(8):
-        x=1.06*cos(tau*j/8)
-        y=1.06*sin(tau*j/8)
-        d.strut((x,y,6.79),(x,y,14.33),.18,STEEL,n=8)
+    d.disc((0,0,16.71),1.97,14.53,DARK,'z',24)
+    for z,r,h,c in [(11.96,2.32,2.49,STEEL),(13.71,2.62,1.02,ARMOR),
+                    (19.13,2.7,1.41,TEAM),(20.04,2.53,.56,STEEL),
+                    (22.21,2.26,3.97,ARMOR),(23.83,2.57,1.15,WHITE),
+                    (24.64,2.41,.73,DARK),(25.16,2.24,.41,GRAY),
+                    (25.39,1.86,.19,BLACK)]:
+        d.disc((0,0,z),r,h,c,'z',24)
+    for j in range(10):
+        x=2.11*cos(tau*j/10)
+        y=2.11*sin(tau*j/10)
+        d.strut((x,y,13.75),(x,y,18.96),.37,ARMOR,n=8)
     anchor_rim(d)
-    d.child('muzzle',(0,0,15.51))
+    d.child('muzzle',(0,0,25.54))
 
 
 def cockpit(m):
@@ -303,8 +380,77 @@ def cockpit(m):
             (0,22.26,8.84,6.34,1.99),(0,21.93,14.31,6.18,1.98)],TEAM,24,.48)
     m.box((0,23.96,4.41),(9.67,.59,11.66),DARK,.27)
     m.box((0,24.23,4.41),(8.96,.31,10.92),TEAM,.28)
+    m.hatch(0,24.42,6.19,7.06,5.41,WHITE)
+    for s in (-1,1):
+        m.tube([(s*5.57,23.56,-.41),(s*5.57,24.51,.17),
+                (s*5.57,24.81,7.76),(s*5.57,23.59,8.51)],.21,STEEL,8)
+    with frame(m,(0,22.64,-8.81),(-.21,0,0)):
+        m.box((0,0,0),(11.32,1.47,9.61),ARMOR,.18)
+        m.vents(0,.77,0,9.51,8.47,10)
     m.box((0,24.49,.87),(3.43,.36,.83),ARMOR,.24)
     m.box((0,24.66,.87),(2.1,.21,.46),BLACK,.17)
+
+
+def fairings(m,s):
+    """Field-removable engine shells and the two boom-root service doors."""
+    x=s*24.66
+    # Split inlet cladding. The exposed marine-blue shoulder terminates
+    # against a composite lip around the dark mouth and the recessed louvers.
+    shell(m,[(x,22.43,5.02,4.62,.71,.52),(x,22.23,6.53,5.56,1.12,.72),
+             (x,20.13,10.41,5.03,.81,.59),(x,18.32,12.63,4.43,.41,.28)],DARK)
+    shell(m,[(x,22.69,5.31,4.31,.71,.41),(x,22.68,6.64,5.22,.96,.52),
+             (x,20.61,10.38,4.61,.68,.44),(x,18.59,12.56,4.12,.33,.24)],WHITE)
+    with frame(m,(x,22.47,8.87),(.54,0,0)):
+        m.box((0,.11,0),(6.12,.58,3.96),ARMOR,.21)
+        m.vents(0,.39,0,5.46,3.42,5)
+        for dx in (-3.61,3.61):
+            m.strut((dx,.51,-2.63),(dx,.31,1.81),.13,STEEL,n=8)
+    for dx in (-1,1):
+        # Light cheek plates protect the inlet rim at its two lower corners.
+        shell(m,[(x+dx*5.26,14.24,7.8,.74,1.92,.54),
+                 (x+dx*5.73,14.29,9.92,.57,2.36,.46),
+                 (x+dx*5.27,14.46,13.19,.32,1.93,.21)],WHITE)
+        m.box((x+dx*5.86,14.47,10.91),(.56,2.84,1.26),ARMOR,.19)
+        m.box((x+dx*5.98,15.32,10.91),(.56,.84,.85),GOLD,.15)
+    # Trailing shroud carries heat shields and a cooling-air bypass.
+    shell(m,[(x,18.62,-12.12,3.4,.63,.41),(x,20.46,-8.3,4.13,1.03,.83),
+             (x,21.52,-5.81,5.46,1.51,.87),(x,22.91,-1.14,4.57,1.11,.74)],NAVY)
+    with frame(m,(x,22.53,-5.94),(-.36,0,0)):
+        m.box((0,0,0),(7.72,1.41,6.42),WHITE,.23)
+        m.box((0,.63,0),(6.41,.58,5.42),ARMOR,.18)
+        m.vents(0,.94,0,5.91,4.86,7)
+    # The outboard service door is inset into the flared cowl.
+    with frame(m,(x+6.41*s,18.36,1.54),(0,0,-s*1.32)):
+        m.box((0,0,0),(5.34,.76,9.58),DARK,.26)
+        m.box((0,.29,0),(4.72,.61,8.99),GRAY,.21)
+        m.hatch(0,.61,-.69,4.12,5.47,TEAM)
+        m.box((0,.68,2.89),(3.94,.28,.71),WHITE,.1)
+    # A dark spindle shoe continues across the leading edge.
+    m.disc((x,24.16,2.41),3.52,.41,ARMOR,n=24)
+    for i in range(8):
+        a=tau*i/8
+        m.disc((x+3.11*cos(a),24.39,2.41+3.11*sin(a)),.24,.19,STEEL,n=6,bevel=0)
+    with frame(m,(s*12.86,20.19,2.33),(.01,0,-.073*s)):
+        m.box((0,0,0),(4.95,.39,9.86),ARMOR,.17)
+        m.box((0,.21,0),(4.48,.24,9.34),WHITE,.16)
+        m.hatch(0,.35,1.16,3.74,5.22,GRAY)
+        m.box((0,.43,-3.15),(4.46,.21,1.78),TEAM,.11)
+    # Rudder flash and fairing around the hinge give a solid trailing edge.
+    foil(m,s,WHITE,[(24.36,13.66,-29.54,-35.41,1.66),
+                    (26.44,14.52,-30.51,-35.82,1.29)],True)
+    foil(m,s,ARMOR,[(15.96,11.31,-32.81,-35.19,.93),
+                    (26.63,14.83,-35.13,-37.41,.52)],True)
+    shell(m,[(s*9.46,17.56,-22.82,1.88,.63,.29),
+             (s*9.33,18.13,-19.51,2.27,.79,.33),
+             (s*8.77,18.69,-12.17,2.28,.61,.3)],TEAM)
+    with frame(m,(s*9.27,18.94,-17.49),(-.08,-s*.061,0)):
+        m.vents(0,.24,0,3.36,5.14,6)
+    # Lower bay latch and a strip of team paint along the cockpit sill.
+    with frame(m,(s*9.46,13.33,17.5),(.02,-s*.18,0)):
+        m.box((0,0,0),(1.1,3.13,8.13),ARMOR,.21)
+        m.box((.39*s,.11,0),(.68,2.47,7.62),TEAM,.13)
+        for z in (-2.88,2.88):
+            m.disc((s*.76,.04,z),.24,.21,STEEL,'x',6,bevel=0)
 
 
 def osprey():
@@ -315,6 +461,7 @@ def osprey():
         outrigger(m,s)
         keel(m,s)
         boom(m,s)
+        fairings(m,s)
     chin_mount(m)
     return m
 

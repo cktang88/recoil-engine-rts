@@ -65,7 +65,9 @@ for _,name in ipairs(cfg.units) do
     local card=assert(cfg.roster[name],name)
     assert(not roster[name] and cfg.cost[name]>0 and def.metalCost==cfg.cost[name],name)
     assert(card.seconds>0 and card.seconds%1==0 and card.radius>0 and card.height>0,name)
-    assert(#card.view==6 and card.view[4]>0,name.." inspection camera")
+    local v=card.view
+    assert((#v==6 or #v==7) and v[4]>0 and v[5]>math.pi/2,name.." inspection camera")
+    if v[7] then assert(v[7]>0 and v[7]<v[4]*.2,name.." camera overhang") end
     assert((card.air or false)==def.canFly,name.." flight role")
     roster[name]=true
 end
