@@ -1,16 +1,26 @@
 # Caldera Command
 
-Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-time, single-player skirmish built for the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Give the fleet a standing order, direct reinforcements to a contested relay, or draw a formation for a single squad. Both sides can see the whole map.
+**Frontier** is a single-player industrial RTS built on the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Send a detachment to secure a valley, site factories along the new front and switch every production line to siege units. Destroy the opposing Citadel to win.
 
-[Download Alpha 4](https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/downloads/v1.0.0-alpha.4/CalderaCommand.zip) · [Gameplay videos](#gameplay-videos) · [Launch the game](#launch) · [Play the tutorial](#play-the-tutorial) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls) · [Squad tactics](#squad-tactics)
+[**Download Alpha 5 · ZIP**](https://github.com/cktang88/recoil-engine-rts/archive/refs/heads/builds/alpha-5.zip) · [Launch](#launch) · [First match](#your-first-match) · [Controls](#field-controls) · [Videos](#gameplay-videos) · [Mac setup](docs/macos.md)
+
+![Frontier deployment on Copper Divide with the Titan selected](docs/screenshots/frontier.jpg)
+
+**For a thousand-unit battle**, choose **Frontier → Army → Deploy Fleet**. Press **Tab** to switch between the whole battlefield and your previous camera. Click a blue group to select its units, roll the wheel over a flank to zoom in, or press **F** to follow a machine.
+
+| Army at deployment | Strategic view just after production starts |
+| --- | --- |
+| ![Five hundred friendly machines deployed around the Citadel](docs/screenshots/frontier-army.jpg) | ![Grouped icons and class totals for both armies, each at 501](docs/screenshots/frontier-strategic.jpg) |
+
+## Gameplay videos
+
+These clips and the Relay War gallery below were recorded in earlier builds. The Frontier screenshots show the new models in Recoil.
 
 [![Titan firing its second round as the first strikes Bastion on Needle Pass](docs/screenshots/contact.jpg)][contact]
 
 [**Watch the close-ups · 14 s · MP4**][contact] — Staged duels recorded in Recoil and slowed down to show the barrel slides, muzzle plumes and armor hits. The clip uses a separate mix of the game's sound effects.
 
 [contact]: https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/main/docs/videos/contact.mp4
-
-## Gameplay videos
 
 [![The second wave of fire after a Bastion is destroyed](docs/screenshots/fire.jpg)][fire]
 
@@ -27,6 +37,18 @@ Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-
 [motion]: https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/main/docs/videos/motion.mp4
 
 ## In-game screenshots
+
+| Titan · raised bridge and broad upper deck | Strider · forward sensor housing and articulated legs |
+| --- | --- |
+| ![Titan](docs/screenshots/frontier-titan.jpg) | ![Strider](docs/screenshots/frontier-strider.jpg) |
+| **Needle · split nose and low chassis** | **Lance · forked crawler** |
+| ![Needle](docs/screenshots/frontier-needle.jpg) | ![Lance](docs/screenshots/frontier-lance.jpg) |
+| **Tempest · six-wheel carrier** | **Industrial expansion on Copper Divide** |
+| ![Tempest](docs/screenshots/frontier-tempest.jpg) | ![Forward factories and power generators](docs/screenshots/frontier-factories.jpg) |
+
+The five designs use new original geometry. The [generated concept study](docs/concepts/frontier.png) shows the early shape and material ideas. All images above are captured during play or deployment.
+
+### Relay War gallery
 
 | Choose a starting force | Compare all twelve units |
 | --- | --- |
@@ -48,7 +70,7 @@ The default window is 1280 × 800. To change it, close the game and adjust `XRes
 
 ## Play the tutorial
 
-Click **Play Tutorial** under Deploy Fleet or press **J** at deployment. Practice on either map with 1,200 alloy, manual production and a stationary rival. The clock, damage and scoring stay off. Capture, income and construction still work.
+Click **Play Tutorial** under Deploy Fleet or press **J** at deployment. The lesson teaches Relay War on the current map with 1,200 alloy, manual production and a stationary rival. The clock, damage and scoring stay off. Capture, income and construction still work.
 
 | Select the highlighted Wisp | Switch to factory production |
 | --- | --- |
@@ -62,13 +84,30 @@ Click **Play Tutorial** under Deploy Fleet or press **J** at deployment. Practic
 
 ## Your first match
 
-Both maps are **12 × 12** in Spring map units, or 6,144 × 6,144 world units. Each side is 50% longer than in Alpha 1, giving you 2.25 times the area. Units move at the same speeds and keep their original ranges. The longer approach gives you more time to react, and a forward factory can shorten the trip to a contested relay.
+**Copper Divide** and **Rime Shelf** open in Frontier. Each is 24 × 24 in Spring map units, or 12,288 world units per edge. That gives you four times the area of **Needle Pass** and **Caldera Basin**, the two 12 × 12 maps that open in Relay War. Both modes are available on every map. Travel speed and weapon range stay the same.
 
-Use **Change Map** to switch between the rocky corridors of Needle Pass and the forested Caldera Basin. The game reloads at the deployment screen. Click a portrait and drag the scene to inspect any of the twelve units. The number row from **1** through **0**, then **−** and **=**, also selects them. Use the wheel to zoom. Press **V** to hide the menu and center the camera on the machine.
+Use **Change Map** to cycle through all four maps. The game reloads at the deployment screen. Click a portrait and drag the scene to inspect any of the twelve units. The number row from **1** through **0**, then **−** and **=**, also selects them. Use the wheel to zoom. Press **V** to hide the menu and center the camera on the machine.
 
 **Press G for Unit Scale.** The deployment camera pulls back to show the twelve actual machines on their starting pads. Drag to orbit, use the wheel to zoom and click a machine or its name to inspect it. **V** hides the names and controls. **G** returns to the menu. This view always shows the full roster before you deploy, including reserve classes in Patrol.
 
-Both sides start with the same force. **Patrol** fields ten units and leaves the gunships, radar carriers, barrage tanks and Titans for production. **Armada** starts with one of each class. **Legion** deploys 32 units per side, including a screen of nine Mites. Choose **Cadet**, **Standard** or **Veteran** and press **Enter**. Your blue Vanguard fleet starts with **Secure** and automatic production. The orange Sovereign fleet's build plan, mobilization delay, income and willingness to attack your base depend on difficulty.
+### Frontier
+
+Start with **Armada** (12 per side), **Corps** (120, the default) or **Army** (500). Pick Cadet, Standard or Veteran and press **Enter**. Your blue Vanguard starts on **Secure** with automatic unit production. The orange Sovereign builds its own mines, power grid and factories.
+
+1. **Choose a mining district.** Press **Tab** and select **Extractor**. Click a gold deposit to mine it or drag a box over several deposits on the terrain or minimap. Copper Divide has 116 deposits and Rime Shelf has 112. The letters A–E are navigation and priority markers. They award no points.
+2. **Extend your reach.** Cyan deposits are pending surveys. Up to five nearby eligible ground units on Secure move to the first remote site. Other sites can start as soon as they have funds and support. Give a squad **1** if nobody is on Secure. Click a pending site with Extractor to cancel it or use **Surveys / Clear**. A stalled request moves to the back after 75 seconds.
+3. **Power a forward base.** Click **Generator** or **Factory**, then click clear, level ground within 720 units of a friendly ground force, Citadel or completed building. Cyan means the footprint fits. Keep the site clear of ore, units and nearby enemies. Hold **Shift** to place more. **Auto Build** delegates expansion, generators and factories. It starts off and respects your surveys.
+4. **Plan the offensive.** Ctrl-click the plan name above the unit cards to change every line and set the plan for future factories. Use **2** to defend outposts. Select a force and press **3** to strike the enemy Citadel. With nothing selected, the order also applies to reinforcements. Your Citadel must survive.
+
+| Box-select a district on Rime Shelf | 15 pending surveys after release |
+| --- | --- |
+| ![Gold ore and minimap selection](docs/screenshots/frontier-ore.jpg) | ![Cyan ore marks the queued sites](docs/screenshots/frontier-surveys.jpg) |
+
+![A cyan factory footprint marks a clear building site on Copper Divide](docs/screenshots/frontier-placement.jpg)
+
+### Relay War
+
+Both sides start with the same force. **Patrol** fields ten units and leaves the gunships, radar carriers, rocket carriers and Titans for production. **Armada** starts with one of each class. **Legion** deploys 32 units per side, including a screen of nine Mites. Choose **Cadet**, **Standard** or **Veteran** and press **Enter**. Your blue Vanguard fleet starts with **Secure** and automatic production. The orange Sovereign fleet's build plan, mobilization delay, income and willingness to attack your base depend on difficulty.
 
 1. **Take three relays.** Keep an unstunned ground unit in the marked circle. Up to three units accelerate capture. Opposing forces inside the circle freeze progress. Enemy ownership breaks at neutral before a takeover.
 2. **Select a priority.** Right-click a relay diamond in the top bar. A cyan line marks it. Autonomous squads weight this sector more heavily, then release excess units to other fronts. Right-click it again to clear. Left-click to jump there.
@@ -77,21 +116,25 @@ Both sides start with the same force. **Patrol** fields ten units and leaves the
 
 ## Industry and production
 
-You start with **420 alloy** and **3 power**. Your Citadel earns 7 alloy per second, and each relay adds 2 per second. Construction spends alloy immediately. Select a structure to show its sites. Escape or right-click cancels placement before you spend. Move ground units off a blocked site before ordering construction.
+Frontier starts with **1,150 alloy**, **3 power** and **24 alloy per second**. A fully powered mine adds 12 per second. Mobile units train in half the times listed in the class table. The limit is **600 mobile units per side**, including queued units.
+
+In Relay War, you start with **420 alloy** and **3 power**. Your Citadel earns 7 alloy per second, and each relay adds 2 per second. The limit is **52 per side**.
+
+Construction spends alloy when a building starts. Pending surveys cost nothing. Escape or right-click cancels placement.
 
 | Structure | Alloy | Time | Grid | Function |
 | --- | ---: | ---: | --- | --- |
-| Extractor | 80 | 7 s | Uses 1 | Produces 6 alloy per second at full power |
+| Extractor | 80 | 7 s | Uses 1 | Produces 12 alloy/s in Frontier or 6 in Relay War at full power |
 | Generator | 110 | 9 s | Adds 6 | Restores output or supports expansion |
 | Factory | 210 | 14 s | Uses 3 | Trains any of the twelve classes in parallel with your other lines |
 
-Each base has two sites of each type. Each relay unlocks an additional extractor and factory site while you hold it. Losing the relay leaves existing construction and buildings in your hands. The enemy can destroy them, including during construction. The current relay owner can rebuild on a cleared site.
+In Relay War, each base has two sites of each type. Each relay unlocks an additional extractor and factory site while you hold it. Losing the relay leaves existing construction and buildings in your hands. The enemy can destroy them, including during construction. The current relay owner can rebuild on a cleared site.
 
 The power readout shows demand divided by capacity. If demand exceeds supply, extractors and factories run at the available fraction. For instance, one extractor and one factory on the initial grid run at 75%. The combined extractor income rounds down to whole alloy. The Citadel has independent power. A disabled building temporarily stops working and drops off the grid.
 
 **Manage a line** by clicking its building or label. Click the name above the production cards to cycle between the Citadel and finished factories. Right-click that name to move the camera there. Use **Set Rally** and click terrain or the minimap to route new units through a waypoint before they follow fleet orders. **Clear** removes the waypoint for future units.
 
-In a skirmish, each line starts on Auto. Click the plan name to cycle through Balanced, Raiding, Siege and Titan. Changing plan enables Auto. It spends only when that line is empty and keeps 90 alloy in reserve. Toggle Auto off for manual control. Use the tabs or **B** to browse classes, click a portrait to buy a unit or click a queue slot for a full refund. Losing a factory refunds its outstanding unit orders. Each line holds eight orders. The shared cap of 52 counts all deployed and queued mobile units. A completed unit waits if all exits are blocked.
+In a skirmish, each line starts on Auto. Click the plan name to cycle through Balanced, Raiding, Siege and Titan. Changing plan enables Auto. It spends only when that line is empty and keeps 90 alloy in reserve. Toggle Auto off for manual control. Use the tabs or **B** to browse classes, click a portrait to buy a unit or click a queue slot for a full refund. Losing a factory refunds its outstanding unit orders. Each line holds eight orders. A completed unit waits if all exits are blocked.
 
 ## Terrain
 
@@ -105,20 +148,22 @@ The tools change Recoil's heightmap in eight steps. Existing foundations stay pr
 
 ## The twelve classes
 
+Build times are for Relay War at full power. In Frontier, a Strider takes 3 seconds and a Titan takes 13.5 seconds.
+
 | Unit | Class and use | HP | Speed | Alloy | Build | Full / medium / distant triangles |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Mite | Micro raider. Run past heavy units to take undefended relays. | 155 | 176 | 24 | 2 s | 19,090 / 5,970 / 1,602 |
 | Wisp | Twin-fan skirmisher. Chase vulnerable targets and intercept gunships. | 350 | 132 | 50 | 4 s | 20,876 / 6,248 / 1,654 |
-| Strider | Bipedal line mech. Three-round bursts against ground and air. | 880 | 90 | 95 | 6 s | 55,196 / 16,665 / 4,507 |
+| Strider | Bipedal line mech. Three-round bursts against ground and air. | 880 | 90 | 95 | 6 s | 42,692 / 12,944 / 3,520 |
 | Kiln | Riot walker. Clear clustered ground units at close range. | 1,240 | 78 | 110 | 7 s | 48,884 / 14,649 / 3,853 |
-| Needle | Wheeled sharpshooter. Fires a single high-damage beam, then reloads for 5.5 seconds. | 405 | 98 | 130 | 8 s | 30,636 / 9,296 / 2,530 |
+| Needle | Wheeled sharpshooter. Fires a single high-damage beam, then reloads for 5.5 seconds. | 405 | 98 | 130 | 8 s | 31,408 / 9,524 / 2,596 |
 | Arc | EMP gunship. Disables lighter units in groups without dealing hull damage. Cannot capture. | 460 | 156 | 125 | 8 s | 21,788 / 6,532 / 1,736 |
 | Mender | Field repair drone. Restores up to 65 HP per second to one nearby ally. | 405 | 103 | 80 | 5 s | 20,900 / 6,240 / 1,656 |
 | Aegis | Wheeled defense radar. Reduces incoming damage to other nearby units by 35%. | 1,560 | 65 | 210 | 12 s | 33,872 / 10,724 / 2,912 |
 | Bastion | Armored six-legged assault walker. Anchors an advance. | 2,450 | 54 | 190 | 11 s | 46,880 / 14,636 / 3,998 |
-| Lance | Siege crawler. Indirect area fire from behind the line. | 530 | 62 | 145 | 9 s | 33,016 / 9,940 / 2,636 |
-| Tempest | Barrage tank. Six guided rockets per salvo, with the longest reach in the fleet. | 1,420 | 54 | 260 | 15 s | 35,384 / 10,468 / 2,822 |
-| Titan | Superheavy walking platform. Slow twin volleys and a crewed bridge. | 6,800 | 42 | 560 | 27 s | 52,768 / 15,884 / 4,228 |
+| Lance | Siege crawler. Indirect area fire from behind the line. | 530 | 62 | 145 | 9 s | 43,132 / 12,976 / 3,452 |
+| Tempest | Six-wheel rocket carrier. Six guided rockets per salvo, with the longest reach in the fleet. | 1,420 | 54 | 260 | 15 s | 48,556 / 14,566 / 3,884 |
+| Titan | Superheavy walking platform. Slow twin volleys and a crewed bridge. | 6,800 | 42 | 560 | 27 s | 62,132 / 18,732 / 5,022 |
 
 Right-click a production card to select every deployed unit of that type. For example, select the Mites and right-drag across a flank to screen the slower platforms. Select the Tempests and tell them to hold the high ground. With no selection, right-click a relay badge to send autonomous reinforcements.
 
@@ -130,8 +175,8 @@ With an empty selection, a standing order applies to all units and future reinfo
 
 | Input | Effect |
 | --- | --- |
-| 1 · Secure | Spread across relays and reinforce contested sectors |
-| 2 · Guard | Defend owned relays and keep a reserve at home |
+| 1 · Secure | Scout deposits and escort survey parties in Frontier, or contest relays in Relay War |
+| 2 · Guard | Protect mines and factories or owned relays, keeping a reserve at home |
 | 3 · Strike | Make a coordinated push on the opposing Citadel |
 | 4 · Recall | Regroup and repair at home |
 | 5 · Hold | Stop and engage nearby targets |
@@ -146,7 +191,9 @@ With an empty selection, a standing order applies to all units and future reinfo
 | F | Follow the first selected unit. Press again or pan to release |
 | V | Hide or restore the HUD. On the deployment screen this centers the model. In battle you can move the camera without giving accidental orders. Escape restores the interface |
 | T | Toggle quarter speed in battle, including while the HUD is hidden |
-| Space, Tab | Jump home or zoom out to the map |
+| Space, Tab | Jump home, toggle strategic overview and previous view |
+| Ctrl-click the plan name | Cycle the production plan across all lines |
+| Extractor, then left-drag | Request every available deposit in the box in Frontier |
 | H, Escape | Field guide or pause menu with music, withdrawal and quit |
 
 ## Squad tactics
@@ -163,7 +210,7 @@ When choosing their own targets, units account for teammates already lining up s
 
 ## Rendering
 
-The S3O assets contain independent meshes for moving parts. The model generator sweeps curved shells around cross sections and builds inset panels, joints, vanes and tread shoes. It uses meshoptimizer's attribute-aware quadric simplification offline. It accounts for normals and texture coordinates, separates paint regions, reconstructs faceted normals and locks selected supports and silhouette points. Very small details still disappear at a distance.
+The armor materials use baked occlusion at joints and panel recesses. The S3O assets contain independent meshes for moving parts. The model generator sweeps curved shells around cross sections and builds inset panels, joints, vanes and tread shoes. It uses meshoptimizer's attribute-aware quadric simplification offline. It accounts for normals and texture coordinates, separates paint regions, reconstructs faceted normals and locks selected supports and silhouette points. Very small details still disappear at a distance.
 
 During play, the renderer uses each unit's projected diameter and the camera field of view. On approach it upgrades at about 48 and 148 pixels. On retreat it downgrades at 127 and 40 pixels. This gap prevents rapid switching at the boundaries. All three meshes inherit the same joint transforms. Recoil casts shadows with the medium geometry. Native shading with medium meshes is the compatibility fallback.
 
@@ -198,12 +245,15 @@ blender -b -t 2 --factory-startup -P tools/portraits.py
 blender -b -t 2 --factory-startup -P tools/lineup.py -- /tmp/Scale.png
 python3 tools/caldera.py
 python3 tools/caldera.py --needle
+python3 tools/terrain/frontiers.py
 python3 tools/audio.py
 python3 tools/particles.py
 python3 tools/drive.py
 ```
 
-- `./tests/check.sh` runs the offline suite with Lua 5.1, Python and NumPy. It checks both maps for relief, level pads and connected low-slope routes. It also covers order handling, capture, victory, terrain edits, unit definitions, effects, economy, locomotion and meshes.
+- `./tests/check.sh` runs the offline suite with Lua 5.1, Python and NumPy. It checks all four maps for relief, level pads and connected low-slope routes. It also covers order handling, capture, victory, terrain edits, unit definitions, effects, economy, locomotion and meshes.
+- `./tests/frontier.sh copper corps` and `./tests/frontier.sh rime army` deploy real armies in headless Recoil, issue large selection orders and run 40 simulated seconds. They verify starting counts, both economies, parallel production and zero capture score. The test then destroys one Citadel and checks that the other side wins.
+- `./tests/scale.sh` starts 600 against 600 on a flattened test field, checks a 600-unit order and measures 900 simulation frames as units move, fight and die. One Linux headless run took 22.54 seconds after setup (39.9 simulation frames/s). 1,187 units moved and 690 survived. Rendering and map loading are excluded. This result does not predict display frame rate or a full Frontier match.
 - `./tests/navigation.sh` checks Titan and Bastion in headless Recoil against an L-shaped corner, a blocked destination, a wall and an elevated target. The firing tests require actual damage after a change of angle.
 - `./tests/navigation.sh coordination` checks first-volley target splitting, reload movement against a Hold control, mixed-speed group arrival, independent aircraft, Strike and Recall. The offline suite also checks hull spacing, shields, EMP, command priority, reservation expiry and recycled IDs.
 - `./tests/rigs.sh` runs an instrumented, temporary copy of the game in headless Recoil on Linux. It checks independent barrel travel and recovery, measures muzzle, flash and projectile alignment across side and rear targets, tests foot contact through 80 frames of straight travel on level ground, and checks a terrain edit and reset. Walking tests do not establish adaptive foot placement on slopes.
@@ -214,11 +264,15 @@ python3 tools/drive.py
 - `./tests/macos-install.sh` checks the Mac installer on Linux with the real downloads and a local 7-Zip extractor. It needs `curl`, `shasum`, `tar`, `file` and a recent `7zz` or `7z`. It does not execute the Mac binaries.
 - `./tests/graphics.sh` runs the graphical Linux build in a private Xvfb display. Install Xvfb and xdotool and close any other game in this checkout first. At the default resolution it also raises terrain and builds and selects a factory. It checks the renderer, Unit Scale view, contour pass, three mesh tiers, launch and impact lighting, destruction, speed changes and clean exit. ImageMagick's `import` lets it save screenshots alongside the log under `.runtime/graphics.*`. Run `CALDERA_TUTORIAL=1 ./tests/graphics.sh` at 1280 × 800 to play all ten tutorial steps before the normal skirmish. Run `CALDERA_ROSTER=1 ./tests/graphics.sh` to also capture all twelve live machines from the deployment menu.
 - `./tools/package.sh` creates and verifies `.runtime/CalderaCommand.zip` with Info-ZIP. It excludes engine binaries, caches, development tools and tests.
-- `games/CalderaCommand.sdd/LuaRules/Gadgets/strategy.lua` owns the simulation. `config.lua` and `units/fleet.lua` under the game directory contain costs, objectives and unit properties. `LuaUI/main.lua` owns the camera, overlays and input. `maps/Caldera.sdd` and `maps/NeedlePass.sdd` contain the SMF/SMT maps.
+- `games/CalderaCommand.sdd/LuaRules/Gadgets/strategy.lua` owns the simulation. `config.lua` and `units/fleet.lua` under the game directory contain costs, objectives and unit properties. `LuaUI/main.lua` owns the camera, overlays and input. The four map folders under `maps/` contain SMF/SMT terrain.
 
-This release covers two local skirmish maps, one shared roster and an AI opponent. It has no network lobby, multiplayer mode, campaign or save system. Graphics tests used software OpenGL on Linux. Hardware performance and audio playback on physical speakers remain unverified.
+This release covers four local skirmish maps, two modes, one shared roster and an AI opponent. It has no network lobby, multiplayer mode, campaign or save system. Graphics tests used software OpenGL on Linux. Hardware performance and audio playback on physical speakers remain unverified.
 
 ## Credits and visual research
+
+[Copper Divide](maps/CopperDivide.sdd/ATTRIBUTION.md) adapts the MIT-licensed Springen heightfield. [Rime Shelf](maps/RimeShelf.sdd/ATTRIBUTION.md) reworks the KOTH Icy Run height grid under the Unlicense. The attribution files describe how to rebuild each map and link to the original data.
+
+The Frontier model studies also used [Zero-K gameplay stills](https://github.com/ZeroK-RTS/Zero-K-Infrastructure/tree/master/presskit/images) and [in-game scenes](https://github.com/ZeroK-RTS/Zero-K/tree/master/bitmaps/loadpictures) to compare stance, weapon placement and readable shapes at a distance.
 
 **Needle Pass** adapts the heightfield and ground texture of *Worm-Ridden Desert Needle Small 4.1* by qray and eronoobos under CC BY 3.0. See the [original source, license and changes](maps/NeedlePass.sdd/ATTRIBUTION.md). The extracted inputs are in `tools/terrain`. To extract them again, run `python3 tools/terrain/extract.py DIRECTORY` with the original SMF and SMT directory.
 

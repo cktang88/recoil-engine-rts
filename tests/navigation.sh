@@ -21,7 +21,7 @@ cat "tests/$suite.lua" >>"$game/LuaRules/Gadgets/strategy.lua"
 mkdir "$run/maps"
 cp -R maps/Caldera.sdd "$run/maps/"
 cp -R "$base"/{base,spring-headless,fonts,luaui.lua,LuaUI} "$run/"
-sed 's/MapName=Needle Pass/MapName=Caldera/;s/autotest=0/autotest=1/;s/HostPort=0/HostPort=0; MaxSpeed=100; MinSpeed=30/' "$game/LuaUI/skirmish.txt" >"$run/navigation.txt"
+sed 's/MapName=[^;]*/MapName=Caldera/;s/autotest=0/autotest=1/;s/HostPort=0/HostPort=0; MaxSpeed=100; MinSpeed=30/' "$game/LuaUI/skirmish.txt" >"$run/navigation.txt"
 cp settings.cfg "$run/test.cfg"
 cd "$run"
 timeout -k 5 90 ./spring-headless --isolation --only-local --config "$run/test.cfg" "$run/navigation.txt" >"$log" 2>&1 || { tail -25 "$log"; exit 1; }

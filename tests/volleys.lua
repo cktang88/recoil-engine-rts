@@ -132,8 +132,10 @@ v.reserve(2,27)
 fire(20,3,27,0)
 check(27,906,1390)
 v.dead(27)
-v.destroyed(20)
 check(27,0,0)
-v.reserve(2,27)
+v.reserve(2,27) -- the engine has reused both the unit ID and a shooter
+check(27,126,0,1)
+v.destroyed(20) -- old target projectile expires after a new reservation
+v.cancel(1)
 check(27,126,0)
 print("Volley commitments, in-flight damage, bursts, EMP, expiry and ID reuse passed")

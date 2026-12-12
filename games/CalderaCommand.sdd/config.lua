@@ -1,7 +1,11 @@
--- Both 12 x 12 maps share these anchors, in Recoil world units.
-local width=6144
-local bases={[0]={960,3072},[1]={width-960,3072}}
+-- Map anchors scale with the battlefield. Keep buildings and the deployment
+-- gallery at their physical size, including offsets from the Citadel.
+local width=Game and Game.mapSizeX or 6144
+local scale=width/6144
+local bases={[0]={960*scale,width/2},[1]={width-960*scale,width/2}}
 local nodes={{1776,1872},{4368,1872},{3072,3072},{1776,4272},{4368,4272}}
+
+for _,p in ipairs(nodes) do p[1],p[2]=p[1]*scale,p[2]*scale end
 
 -- Keep the display pads in formation relative to the western Citadel.
 -- Only the position changes with the map. Camera range and unit scale stay fixed.
@@ -35,7 +39,7 @@ unit("mender","Repair drone","Light",80,5,18,27,
   "Repairs one nearby ally for 65 HP per second.",350,112,14,75,2.09,-1.14)
 unit("aegis","Defense radar","Heavy",210,12,39,61,
   "Nearby allies take 35% less damage. Does not stack.",-15,-348,28,162,2.14,-1.17)
-unit("tempest","Barrage tank","Heavy",260,15,42,42,
+unit("tempest","Barrage carrier","Heavy",260,15,42,42,
   "Fires six guided rockets in a wide salvo.",13,382,22,168,2.19,-1.01)
 unit("titan","Breakthrough mech","Colossal",560,27,57,121,
   "Twin heavy salvos. Slow and vulnerable to flanks.",400,-448,57,249,2.045,-2.53)
@@ -48,9 +52,9 @@ local industry={
 -- Stable site indices identify both construction requests and production queues.
 local pads={}
 for side=0,1 do
-  for _,z in ipairs({2220,3924}) do
+  for _,z in ipairs({width/2-852,width/2+852}) do
     for i,kind in ipairs({"extractor","generator","factory"}) do
-      local x=({1020,1212,1428})[i]
+      local x=bases[0][1]+({60,252,468})[i]
       pads[#pads+1]={kind=kind,x=side==0 and x or width-x,z=z,team=side}
     end
   end
@@ -73,5 +77,5 @@ return {
     {"Titan","mender","titan","aegis","kiln","strider","arc"},
   },
   shieldRadius=215,repairRadius=230,
-  radius=182,goal=480,limit=52,
+  radius=182,goal=480,limit=52,frontierLimit=600,
 }

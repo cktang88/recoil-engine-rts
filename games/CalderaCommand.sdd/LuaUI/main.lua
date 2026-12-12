@@ -19,20 +19,35 @@ local terrainTools={
   level="Grade the area to the center height",
   ramp="Drag between elevations to cut a ramp",
 }
-local needleMap=Game.mapName:lower():find("needle",1,true)~=nil
+local F=VFS.Include("LuaRules/frontier.lua")
+local relayPads,relayLimit=cfg.pads,cfg.limit
+local maps={
+  {"Copper Divide","copperdivide.jpg","24 × 24"},
+  {"Rime Shelf","rimeshelf.jpg","24 × 24"},
+  {"Needle Pass","needlepass.jpg","12 × 12"},
+  {"Caldera","field.jpg","12 × 12"},
+}
+local mapIndex=1
+for i,m in ipairs(maps) do if Game.mapName==m[1] then mapIndex=i end end
+local frontier,layoutVersion=false,-1
+local chooseFrontier=Game.mapSizeX>8000
 local earthSerial=0
 local units = cfg.units
 local names,tips,fleet={},{},{}
+local function unitTime(r,large) return r.seconds/(large and 2 or 1) end
 for i,name in ipairs(units) do
   local r=cfg.roster[name]
   local d=UnitDefNames[name]
   local reach=name=="aegis" and cfg.shieldRadius or name=="mender" and cfg.repairRadius or d.maxWeaponRange
   names[i]=name:upper()
   fleet[i]=r.view
-  tips[i]=string.format("%s %s   /   %d HP   /   %d range   /   %ds     ·     %s",
-    r.size,r.role:lower(),d.health,reach,r.seconds,r.tactic)
+  tips[i]={}
+  for _,large in ipairs({false,true}) do
+    tips[i][large]=string.format("%s %s   /   %d HP   /   %d range   /   %gs     ·     %s",
+      r.size,r.role:lower(),d.health,reach,unitTime(r,large),r.tactic)
+  end
 end
-local page,formation=1,"armada"
+local page,formation=1,chooseFrontier and "corps" or "armada"
 local modes = {"capture","defend","assault","retreat","stop"}
 local labels = {"Secure","Guard","Strike","Recall","Hold"}
 local orders = {
@@ -97,6 +112,25 @@ local mapX,mapZ=Game.mapSizeX,Game.mapSizeZ
 local homeX,homeZ=unpack(cfg.bases[0])
 -- Match Recoil's Spring camera distance cap so Tab frames the full map.
 local maxZoom=math.max(mapX,mapZ)*1.333
+local strategic=VFS.Include("LuaUI/strategic.lua")
+local returnView
+-- The unsynced material gadget queries this once before drawing the fleet.
+-- Use the actual eye height so an easing camera changes detail at the same
+-- moment as the markers. Hiding the HUD always restores the 3D models.
+function CalderaStrategicView()
+  if not playing or clean then return false end
+  local x,y,z=S.GetCameraPosition()
+  return y-S.GetGroundHeight(x,z)>2480
+end
+-- At map height the stock fog can erase almost all of a 24×24 terrain.
+-- Scale its distance smoothly, retaining the map's palette at ground level.
+local fogStart,fogEnd=gl.GetAtmosphere("fogStart"),gl.GetAtmosphere("fogEnd")
+local fogBlend=0
+local function altitudeFog(t)
+  if fogBlend==t then return end
+  fogBlend=t
+  S.SetAtmosphere({fogStart=fogStart+(1.04-fogStart)*t,fogEnd=fogEnd+(1.36-fogEnd)*t})
+end
 local function openingCamera()
   -- Anchor to the Citadel. The units keep their size on a larger field.
   return {x=homeX+670,z=homeZ+182,dist=2280,angle=0,pitch=2.60}
@@ -123,9 +157,9 @@ local function send(msg)
   S.SendLuaRulesMsg(msg)
 end
 local function clamp(x,a,b) return math.max(a,math.min(x,b)) end
-local function camera(x,z,d,pitch,angle,delay)
+local function camera(x,z,d,pitch,angle,delay,fov)
   S.SetCameraState({mode=2,px=x,py=S.GetGroundHeight(x,z),pz=z,
-                    rx=pitch,ry=angle,rz=0,dist=d},delay or 0)
+                    rx=pitch,ry=angle,rz=0,dist=d,fov=fov or 45},delay or 0)
 end
 local function pan(delay)
   cam.x=clamp(cam.x,30,mapX-30)
@@ -149,8 +183,17 @@ local function pan(delay)
     local x,y,z=S.GetUnitViewPosition(tracking,true)
     if x then shift=(y-S.GetGroundHeight(x,z))/math.tan(pitch-math.pi/2) end
   end
-  camera(cam.x+shift*math.sin(cam.angle),cam.z-shift*math.cos(cam.angle),
-         cam.dist+shift/math.max(.08,math.sin(pitch)),pitch,cam.angle,delay)
+  local angle,bias=strategic.lens(cam.dist,maxZoom,H,clean)
+  local rise=clamp((cam.dist-2400)/(maxZoom-2400),0,1)
+  pitch=pitch+(3.10-pitch)*rise*rise*(3-2*rise)
+  camera(cam.x+(shift-bias)*math.sin(cam.angle),cam.z-(shift-bias)*math.cos(cam.angle),
+         cam.dist+shift/math.max(.08,math.sin(pitch)),pitch,cam.angle,delay,angle)
+end
+local function fullMap(delay)
+  returnView=cam
+  tracking=nil
+  cam={x=mapX/2,z=mapZ/2,dist=maxZoom,angle=0,pitch=2.60}
+  pan(delay)
 end
 local function focus(x,z,d)
   tracking=nil
@@ -191,15 +234,19 @@ local function factoryReady(i)
   return id>=0 and cfg.pads[i].kind=="factory" and S.GetUnitTeam(id)==0 and S.GetUnitRulesParam(id,"built")==1
 end
 local function available(i,pad)
+  if frontier then
+    return placement=="extractor" and pad.kind=="extractor" and rule("pad"..i,-1)<0
+  end
   return placement==pad.kind and rule("pad"..i,-1)<0 and
     (pad.team==0 or (pad.node and rule("owner"..pad.node,-1)==0))
 end
 local function build(i)
   local pad=cfg.pads[i]
   if not available(i,pad) then return end
-  if rule("cash0")<cfg.industry[pad.kind].cost then notify("INSUFFICIENT ALLOY") return end
+  if not frontier and rule("cash0")<cfg.industry[pad.kind].cost then notify("INSUFFICIENT ALLOY") return end
   send("build "..i)
-  placement=nil
+  local _,_,_,shift=S.GetModKeyState()
+  if not (frontier and shift) then placement=nil end
   sound("click")
 end
 local function choose(i)
@@ -226,7 +273,7 @@ local function setSlow(active)
 end
 local function deploy()
   if not ready or playing then return end
-  send("start "..chosen.." "..formation)
+  send("start "..chosen.." "..formation..(chooseFrontier and " frontier" or " relays"))
   sound("deploy")
 end
 local function practice()
@@ -304,12 +351,25 @@ if tostring(S.GetModOptions().rendercheck)=="1" then
 end
 
 function Update(dt)
+  local cx,cy,cz=S.GetCameraPosition()
+  altitudeFog(clamp((cy-S.GetGroundHeight(cx,cz)-2400)/3900,0,1))
   dt=dt or S.GetLastUpdateSeconds()
   clock=clock+dt
   if music and clock>=timeCheck then
     local pos,total=S.GetSoundStreamTime()
     if not total or total<=0 or pos>=total then song() end
     timeCheck=clock+1
+  end
+  if layoutVersion~=rule("layoutVersion") then
+    layoutVersion=rule("layoutVersion")
+    frontier=rule("frontier")==1
+    cfg.limit=frontier and cfg.frontierLimit or relayLimit
+    cfg.pads=frontier and {} or relayPads
+    if frontier then
+      for i=1,rule("siteCount") do
+        cfg.pads[i]={kind=rule("siteKind"..i),x=rule("siteX"..i),z=rule("siteZ"..i)}
+      end
+    end
   end
   local running=rule("started")==1
   if running~=playing then
@@ -322,7 +382,7 @@ function Update(dt)
     clean=false
     if slow then setSlow(false) end
     selectUnits({})
-    drag,groups,prior,tracking=nil,{},{},nil
+    drag,groups,prior,tracking,returnView=nil,{},{},nil,nil
     if playing then
       page=1
       cam=openingCamera()
@@ -330,8 +390,9 @@ function Update(dt)
         lesson.start(lessonUI)
         notify("PRACTICE    /    RIVAL INACTIVE")
       else
-        pan(.7)
-        notify("FLEET DEPLOYED    /    SECURING RELAYS")
+        if rule("count0")>=100 then fullMap(0) else pan(.7) end
+        notify(frontier and "FRONTIER    /    CLAIM ORE AND DESTROY THEIR CITADEL" or
+               "FLEET DEPLOYED    /    SECURING RELAYS")
       end
     end
   end
@@ -354,7 +415,10 @@ function Update(dt)
   if playing and buildResult~=rule("buildResult") then
     buildResult=rule("buildResult")
     local pad=cfg.pads[rule("buildSite")]
-    notify(pad and pad.kind:upper().."    /    CONSTRUCTION STARTED" or "BUILD FAILED    /    CHECK SITE AND ALLOY")
+    local reason=rule("buildFeedback","")
+    notify(pad and pad.kind:upper().."    /    CONSTRUCTION STARTED" or
+           reason~="" and reason or "BUILD FAILED    /    CHECK SITE AND ALLOY")
+    S.Echo("CALDERA placement",pad and pad.kind or reason)
   end
   if playing and earthSerial~=rule("earthSerial") then
     earthSerial=rule("earthSerial")
@@ -405,7 +469,7 @@ function Update(dt)
   local spin=held("e")-held("q")
   local _,ctrl=S.GetModKeyState()
   if ctrl then dx,dz=0,0 end
-  if dx~=0 or dz~=0 then tracking=nil end
+  if dx~=0 or dz~=0 then tracking,returnView=nil,nil end
   if tracking then
     local x,_,z=S.GetUnitViewPosition(tracking)
     if x then cam.x,cam.z=x,z else tracking=nil end
@@ -475,8 +539,8 @@ end
 local function inside(x,y,w,h)
   return mx>=x and mx<=x+w and my>=y and my<=y+h
 end
-local function hit(x,y,w,h,action,desc,secondary)
-  buttons[#buttons+1]={x,y,w,h,action,secondary}
+local function hit(x,y,w,h,action,desc,secondary,ore)
+  buttons[#buttons+1]={x,y,w,h,action,secondary,ore}
   local hover=inside(x,y,w,h)
   if hover and desc then hint=desc end
   return hover
@@ -578,24 +642,30 @@ local function opening()
   local y=H*.5
   logo(x,H-86,37)
   text("T H E A T E R    O P E R A T I O N S",x+67,H-68,16,bright)
-  box(x,y+190,39,3,gold)
-  text("01     /     SKIRMISH",x+54,y+191,19,gold)
+  for i,label in ipairs({"FRONTIER","RELAY WAR"}) do
+    button(x+(i-1)*204,y+177,198,36,label,function()
+      chooseFrontier=i==1
+      formation=chooseFrontier and "corps" or "armada"
+      sound("click")
+    end,chooseFrontier==(i==1))
+  end
   text("CALDERA",x-4,y+122,115,bright)
   text("C  O  M  M  A  N  D",x+2,y+62,38,bright)
   local switch=hit(x,y+2,402,37,function()
     if not ready then return end
-    local nextMap=needleMap and "Caldera" or "Needle Pass"
+    local nextMap=maps[mapIndex%#maps+1][1]
     local script=VFS.LoadFile("LuaUI/skirmish.txt")
     ready=false
     S.Reload((script:gsub("MapName=[^;]+;","MapName="..nextMap..";")))
   end)
   box(x,y+3,402,35,switch and steel or ink)
-  text(needleMap and "NEEDLE PASS" or "CALDERA BASIN",x+12,y+21,18,gold)
+  text(maps[mapIndex][1]:upper().."    /    "..maps[mapIndex][3],x+12,y+21,18,gold)
   text("CHANGE MAP   >",x+388,y+21,16,switch and bright or dim,"r")
-  text("Hold three relays to score. Reach 480 points",x,y-26,23,bright,nil,true)
-  text("or destroy the enemy Citadel.",x,y-54,23,bright,nil,true)
-  for i,option in ipairs({"patrol","armada","legion"}) do
-    local label=option:upper().."   /   "..({10,12,32})[i]
+  text(chooseFrontier and "Mine alloy. Place factories. Expand." or "Hold three relays to score. Reach 480 points",x,y-26,23,bright,nil,true)
+  text(chooseFrontier and "Destroy their Citadel. Up to 600 per side." or "or destroy the enemy Citadel.",x,y-54,23,bright,nil,true)
+  local sizes=chooseFrontier and {12,120,500} or {10,12,32}
+  for i,option in ipairs(chooseFrontier and {"armada","corps","army"} or {"patrol","armada","legion"}) do
+    local label=option:upper().."   /   "..sizes[i]
     button(x+(i-1)*136,y-105,130,34,label,function() formation=option sound("click") end,formation==option)
   end
   text("RIVAL DIFFICULTY",x,y-126,15,dim)
@@ -621,7 +691,7 @@ local function opening()
   text((r.size.."   /   "..r.role):upper(),sx+124,120,17,cyan)
   text(string.format("%02d    /    %02d",preview,#units),sx+603,120,17,dim,"r")
   text(r.tactic,sx+13,96,17,bright,nil,true)
-  text(cfg.cost[units[preview]].." ALLOY    /    "..r.seconds.."s",sx+603,96,16,dim,"r")
+  text(cfg.cost[units[preview]].." ALLOY    /    "..unitTime(r,chooseFrontier).."s",sx+603,96,16,dim,"r")
   for i,u in ipairs(units) do
     local a=sx+10+(i-1)*50
     local hot=hit(a,32,48,47,function() inspect(i) sound("click") end)
@@ -637,6 +707,7 @@ local function guide()
   panel(x,y,700,590)
   box(x,y+586,182,4,cyan)
   text("FIELD GUIDE",x+34,y+534,39,bright)
+  local large=playing and frontier or not playing and chooseFrontier
   local rows={
     {"VICTORY","Hold 3 / 4 / 5 relays for 1 / 2 / 3 points per second."},
     {"PRIORITY","Right-click a top relay badge to reinforce that sector."},
@@ -658,6 +729,14 @@ local function guide()
     {"V   /   T","Hide the interface or toggle quarter-speed playback."},
     {"ESC   /   H","Pause or open this guide."},
   }
+  if large then
+    rows[1]={"FRONTIER","Destroy their Citadel. Letters mark fronts, not scores."}
+    rows[2]={"EXPAND","Select Extractor. Click ore or drag a box to survey."}
+    rows[3]={"ALLOY","Earn 24/s plus 12 per powered extractor."}
+    rows[4]={"BUILD","Place on level land within 720 of your ground forces."}
+    rows[5]={"MANAGE","Enable Auto Build for mines, grid and factories."}
+    rows[9]={"1  2  3  4  5","Secure mines, guard, strike, recall or hold position."}
+  end
   for i,row in ipairs(rows) do
     text(row[1],x+34,y+515-i*22,17,cyan)
     text(row[2],x+198,y+515-i*22,18,bright,nil,true)
@@ -681,6 +760,7 @@ end
 
 function DrawScreenEffects() optics.draw(vsx,vsy,not playing and not overview,fleet[preview][4]*zoom) end
 function Shutdown()
+  altitudeFog(0)
   optics.shutdown()
   drive.shutdown()
   S.StopSoundStream()
@@ -708,10 +788,28 @@ local function badge(i,x,y,r)
   end
 end
 local mapInset,mapSpan=24,206
+-- A single geometry pass for both sides, irrespective of army size.
+local function minimapDots(transform)
+  for side=0,1 do
+    local c=palette[side]
+    local dots=S.GetTeamUnits(side)
+    local radius=clamp(16/math.sqrt(math.max(1,#dots)),.82,1.8)
+    for _,id in ipairs(dots) do
+      local x,_,z=S.GetUnitPosition(id)
+      if x then
+        local px,py=transform(x,z)
+        local r=selected[id] and math.max(1.25,radius) or radius
+        color(selected[id] and bright or c)
+        gl.Vertex(px-r,py-r) gl.Vertex(px+r,py-r)
+        gl.Vertex(px+r,py+r) gl.Vertex(px-r,py+r)
+      end
+    end
+  end
+end
 local function tacticalMap()
   local size=mapSpan
   panel(mapInset-6,mapInset-6,size+12,size+12)
-  image(needleMap and "needlepass.jpg" or "field.jpg",mapInset,mapInset,size,size,.69)
+  image(maps[mapIndex][2],mapInset,mapInset,size,size,.69)
   for j=1,3 do
     box(mapInset,mapInset+j*size/4,size,1,bright,.13)
     box(mapInset+j*size/4,mapInset,1,size,bright,.13)
@@ -723,20 +821,20 @@ local function tacticalMap()
     local c=palette[side]
     local x,y=transform(unpack(cfg.bases[side]))
     box(x-5,y-5,10,10,c)
-    for _,id in ipairs(S.GetTeamUnits(side)) do
-      local a,_,b=S.GetUnitPosition(id)
-      if a then
-        local px,py=transform(a,b)
-        box(px-1.8,py-1.8,3.6,3.6,selected[id] and bright or c)
-      end
-    end
   end
+  gl.BeginEnd(GL.QUADS,minimapDots,transform)
   for i,p in ipairs(cfg.nodes) do
     local x,y=transform(unpack(p))
     badge(i,x,y,10)
   end
   for i,pad in ipairs(cfg.pads) do
-    if available(i,pad) then
+    if frontier and pad.kind=="extractor" and rule("pad"..i,-1)<0 then
+      local x,y=transform(pad.x,pad.z)
+      local active=placement=="extractor"
+      diamond(x,y,active and 4 or 2.6,BG)
+      diamond(x,y,active and 3 or 1.6,rule("claim"..i)>0 and cyan or gold)
+      if active then hit(x-4,y-4,8,8,function() build(i) end,"Mine or dispatch a survey",nil,true) end
+    elseif available(i,pad) then
       local x,y=transform(pad.x,pad.z)
       diamond(x,y,8,BG)
       diamond(x,y,6,gold)
@@ -761,7 +859,7 @@ local function topBar()
     badge(i,px,H-54,16)
     if i==1 then lesson.target("relay",px-15,H-73,30,35) end
     hit(px-15,H-73,30,35,function() focus(cfg.nodes[i][1],cfg.nodes[i][2],1070) end,
-        "Relay "..letters[i].."  /  Click to focus  /  Right-click to toggle fleet priority",
+        (frontier and "Front " or "Relay ")..letters[i].."  /  Click to focus  /  Right-click to toggle fleet priority",
         function() send("priority "..i) sound("order") end)
   end
   for side=0,1 do
@@ -770,9 +868,14 @@ local function topBar()
     local score=rule("score"..side)
     local offset=x+s*186
     text(side==0 and "VANGUARD" or "SOVEREIGN",offset,H-21,16,c,"c")
-    text(score.." / "..cfg.goal,offset,H-48,26,bright,"c")
+    local fraction=score/cfg.goal
+    if frontier then
+      local hp,maxhp=S.GetUnitHealth(rule("hq"..side))
+      fraction=hp and hp/maxhp or 0
+    end
+    text(frontier and ("HQ   "..math.ceil(fraction*100).."%") or score.." / "..cfg.goal,offset,H-48,26,bright,"c")
     box(offset-66,H-70,132,4,steel)
-    box(offset-66,H-70,132*score/cfg.goal,4,c)
+    box(offset-66,H-70,132*fraction,4,c)
   end
   panel(18,H-73,282,55)
   logo(34,H-59,26)
@@ -787,6 +890,15 @@ local function topBar()
   text("POWER   "..rule("demand0").." / "..rule("power0"),33,H-90,16,rate<100 and gold or dim)
   text(rate<100 and "OUTPUT  "..rate.."%" or "GRID ONLINE",284,H-90,16,rate<100 and gold or cyan,"r")
   hit(18,H-106,282,32,function() end,"Demand / capacity   ·   Build generators to restore extractor and factory output")
+  if frontier then
+    local auto=rule("assist")==1
+    if rule("surveyCount")>0 then
+      button(W-241,H-142,217,34,"SURVEYS   "..rule("surveyCount").."     /     CLEAR",
+        function() send("survey clear") end,false,"Cancel outstanding extractor requests")
+    end
+    button(W-241,H-102,217,34,auto and "AUTO BUILD    /    ON" or "AUTO BUILD    /    OFF",
+      function() send("assist") end,auto,"Delegate mines, generators and factory placement. Your orders always take priority.")
+  end
   button(W-241,H-62,103,44,"GUIDE   H",function() togglePause() help=true end)
   button(W-132,H-62,114,44,"PAUSE   II",togglePause)
 end
@@ -796,12 +908,16 @@ local function structures(x,w)
   for n,kind in ipairs({"extractor","generator","factory"}) do
     local spec=cfg.industry[kind]
     local px=x+(n-1)*span
-    local effect=spec.yield and "+"..spec.yield.." alloy/s" or kind=="factory" and "New production queue" or "+"..(-spec.power).." grid capacity"
+    local effect=spec.yield and "+"..(spec.yield*(frontier and 2 or 1)).." alloy/s" or kind=="factory" and "New production queue" or "+"..(-spec.power).." grid capacity"
     local desc=effect..(spec.power>0 and "   /   Uses "..spec.power.." power" or "").."   /   "..spec.seconds.."s   ·   Click to show sites"
+    if frontier then
+      desc=effect.."   /   "..(kind=="extractor" and "Click ore to mine or send a survey" or "Place near ground forces")
+    end
     local hot=hit(px,171,span-6,60,function()
       if placement==kind then placement=nil return end
-      if rule("cash0")<spec.cost then notify("NEED "..spec.cost.." ALLOY") return end
+      if not (frontier and kind=="extractor") and rule("cash0")<spec.cost then notify("NEED "..spec.cost.." ALLOY") return end
       placement=kind
+      if frontier then sound("click") return end
       for i,pad in ipairs(cfg.pads) do
         if available(i,pad) then sound("click") return end
       end
@@ -827,7 +943,7 @@ local function productionBar(x,w)
     end
   end
   local pad=cfg.pads[factoryIndex]
-  local label=pad and "FACTORY  "..(pad.node and letters[pad.node] or pad.z<homeZ and "N" or "S") or "CITADEL"
+  local label=frontier and pad and "FACTORY  "..(pos-1) or pad and "FACTORY  "..(pad.node and letters[pad.node] or pad.z<homeZ and "N" or "S") or "CITADEL"
   if #lines>1 then lesson.target("line",x,237,186,36) end
   panel(x,237,w,36)
   local hot=hit(x,237,186,36,function()
@@ -918,8 +1034,12 @@ local function controls()
     button(x+14+tab*(i-1),189,tab-6,32,group:upper(),function() page=i sound("click") end,
       page==i,"Show "..group:lower().."    /    B to cycle")
   end
-  button(x+14,151,118,30,cfg.plans[production("plan",1)][1]:upper(),function() command("plan") sound("click") end,
-      false,"Cycle auto build plan   /   Balanced, Raiding, Siege or Titan")
+  button(x+14,151,118,30,cfg.plans[production("plan",1)][1]:upper(),function()
+        local _,ctrl=S.GetModKeyState()
+        command(ctrl and "plan all" or "plan")
+        if ctrl then notify("PLAN UPDATED    /    ALL PRODUCTION LINES") end
+        sound("click")
+      end,false,"Cycle plan   /   Ctrl-click to apply the next plan to every factory and the Citadel")
   local auto=production("auto")==1
   button(x+w-135,151,120,30,auto and "AUTO   ON" or "AUTO   OFF",function() command("auto") sound("click") end,auto,
     "Follow the selected build plan. Reserves 90 alloy.")
@@ -937,7 +1057,7 @@ local function controls()
     local u=units[i]
     local px=x+14+(slot-1)*stride
     local byType=S.GetTeamUnitsByDefs(0,UnitDefNames[u].id)
-    local hot=hit(px,32,stride-6,109,function() train(i) end,tips[i],function()
+    local hot=hit(px,32,stride-6,109,function() train(i) end,tips[i][frontier],function()
       if #byType>0 then selectUnits(byType) sound("click") else notify("NO "..names[i].." IN THE FIELD") end
     end)
     if slot==1 then
@@ -959,11 +1079,47 @@ local function controls()
   end
 end
 
+-- The full-map view leaves a gutter beside each flank. Its class key
+-- doubles as a selector for friendly classes across all production tabs.
+local function classKey(side)
+  local w=212
+  local h=68+#units*27
+  local y=(H+190-h)*.5
+  local x=side==0 and 32 or W-32-w
+  local c=palette[side]
+  panel(x,y,w,h)
+  box(x,y+h-3,w,3,c)
+  text(side==0 and "VANGUARD" or "SOVEREIGN",x+14,y+h-23,21,c)
+  text(rule("count"..side),x+w-14,y+h-23,21,bright,"r")
+  for i,name in ipairs(units) do
+    local ids=strategic.class(side,name)
+    local n=ids and #ids or 0
+    local cy=y+h-29-i*27
+    if n>0 and side==0 and not placement and hit(x+7,cy-13,w-14,26,function()
+      local _,_,_,shift=S.GetModKeyState()
+      selectUnits(ids,shift)
+      sound("click")
+    end,"Select all "..name:upper().." units   /   Shift to add") then
+      box(x+7,cy-13,w-14,26,steel)
+    end
+    color(n>0 and c or dim,n>0 and 1 or .46)
+    gl.BeginEnd(GL.QUADS,strategic.glyph,name,x+23,cy)
+    text(names[i],x+43,cy,17,n>0 and bright or dim)
+    text(n,x+w-14,cy,18,n>0 and c or dim,"r")
+  end
+  text(side==0 and "CLICK CLASS TO SELECT" or "TAB TO RETURN",x+14,y+14,14,dim)
+end
+
 local function overhead()
-  local overview=cam.dist>2750
+  local overview=CalderaStrategicView()
+  strategic.reset()
   for i,p in ipairs(cfg.nodes) do
     local x,y,z=S.WorldToScreenCoords(p[1],S.GetGroundHeight(p[1],p[2])+98,p[2])
-    if z>0 and z<1 then badge(i,x/scale,y/scale+(overview and 38 or 0),18) end
+    if z>0 and z<1 then
+      local py=y/scale+(overview and 28 or 0)
+      if overview then strategic.reserve(x/scale,py,16,16) end
+      badge(i,x/scale,py,overview and 14 or 18)
+    end
   end
   for _,id in ipairs(S.GetVisibleUnits(-1,100)) do
     local team=S.GetUnitTeam(id)
@@ -976,40 +1132,51 @@ local function overhead()
       local r=cfg.roster[name] or building
       local px,py=S.WorldToScreenCoords(x,y+(r and r.height+8 or 165),z)
       px,py=px/scale,py/scale
-      local w=hq and 86 or math.max(selected[id] and 34 or 17,r and r.radius or 23)
-      local c=selected[id] and bright or palette[team]
-      if overview and not hq and not building then
-        -- Compact markers preserve the position and affiliation of units
-        -- when the normal health bars would overlap across a whole squad.
-        local r=selected[id] and 6 or 4
-        box(px-r-1,py-r-1,2*r+2,2*r+2,BG)
-        box(px-r,py-r,r*2,r*2,c)
-        if hp<maxhp then box(px-r,py-r,r*2,2,ink) box(px-r,py-r,r*2*hp/maxhp,2,c) end
-      elseif hq or building or selected[id] or hp<maxhp then
-        box(px-w/2-1,py-2,w+2,6,BG,.92)
-        box(px-w/2,py-1,w*hp/maxhp,4,c)
-      elseif cam.dist>=800 then
-        box(px-6,py-1,12,3,BG,.8)
-        box(px-5,py,10,2,c,.94)
-      end
-      if S.GetUnitIsStunned(id) then text("EMP",px,py+11,15,gold,"c")
-      elseif S.GetUnitRulesParam(id,"repairing")==1 then text("+",px,py+11,17,gold,"c") end
-      local intercept=S.GetUnitRulesParam(id,"shieldFlash")
-      if intercept and S.GetGameFrame()-intercept<18 then text("DEF",px,py+11,14,c,"c") end
-      if hq or building then
-        local progress=S.GetUnitRulesParam(id,"built") or 1
-        local label=progress<1 and math.floor(progress*100).."%" or name:upper()
-        if not overview or name=="factory" or hq then
-          box(px-46,py+4,92,20,BG,.87)
-          text(label,px,py+14,15,progress<1 and gold or c,"c")
-          if team==0 and progress==1 and not placement and (hq or name=="factory") then
-            hit(px-46,py+4,92,20,function()
-              if hq then choose(0) return end
-              for i in ipairs(cfg.pads) do if rule("pad"..i)==id then choose(i) return end end
-            end,"Manage "..name.." production")
+      if overview and cfg.roster[name] then
+        strategic.add(team,name,id,px,py,selected[id],hp/maxhp)
+      else
+        local w=hq and 86 or math.max(selected[id] and 34 or 17,r and r.radius or 23)
+        local c=selected[id] and bright or palette[team]
+        if hq or building or selected[id] or hp<maxhp then
+          box(px-w/2-1,py-2,w+2,6,BG,.92)
+          box(px-w/2,py-1,w*hp/maxhp,4,c)
+        elseif cam.dist>=800 then
+          box(px-6,py-1,12,3,BG,.8)
+          box(px-5,py,10,2,c,.94)
+        end
+        if S.GetUnitIsStunned(id) then text("EMP",px,py+11,15,gold,"c")
+        elseif S.GetUnitRulesParam(id,"repairing")==1 then text("+",px,py+11,17,gold,"c") end
+        local intercept=S.GetUnitRulesParam(id,"shieldFlash")
+        if intercept and S.GetGameFrame()-intercept<18 then text("DEF",px,py+11,14,c,"c") end
+        if hq or building then
+          local progress=S.GetUnitRulesParam(id,"built") or 1
+          local label=progress<1 and math.floor(progress*100).."%" or name:upper()
+          if not overview or name=="factory" or hq then
+            if overview then strategic.reserve(px,py+10,46,14) end
+            box(px-46,py+4,92,20,BG,.87)
+            text(label,px,py+14,15,progress<1 and gold or c,"c")
+            if team==0 and progress==1 and not placement and (hq or name=="factory") then
+              hit(px-46,py+4,92,20,function()
+                if hq then choose(0) return end
+                for i in ipairs(cfg.pads) do if rule("pad"..i)==id then choose(i) return end end
+              end,"Manage "..name.." production")
+            end
           end
         end
       end
+    end
+  end
+  if overview then
+    strategic.layout()
+    strategic.draw(palette,BG,bright,text)
+    if cam.dist==maxZoom and cam.x==mapX/2 and cam.z==mapZ/2 and W-H+410>580 then
+      classKey(0)
+      classKey(1)
+    end
+    local group=strategic.pick(mx,my)
+    if group and not placement then
+      local label=group.mixed and "MIXED" or group.name:upper()
+      hint=(group.team==0 and "SELECT" or "FOCUS").."   /   "..#group.ids.."  "..label
     end
   end
   for i,pad in ipairs(cfg.pads) do
@@ -1017,11 +1184,15 @@ local function overhead()
       local x,y,z=S.WorldToScreenCoords(pad.x,S.GetGroundHeight(pad.x,pad.z),pad.z)
       if z>0 and z<1 then
         x,y=x/scale,y/scale
-        local hot=hit(x-28,y-24,56,48,function() build(i) end,"Build "..pad.kind.."   /   "..cfg.industry[pad.kind].cost.." alloy")
+        local size=frontier and overview and 9 or 18
+        local pending=frontier and rule("claim"..i)>0
+        local hot=hit(x-size,y-size,2*size,2*size,function() build(i) end,
+          pending and "Cancel survey" or frontier and "Mine here or send Secure units" or
+          "Build "..pad.kind.."   /   "..cfg.industry[pad.kind].cost.." alloy",nil,frontier)
         lesson.target("pad"..i,x-23,y-23,46,46)
-        diamond(x,y,20,BG)
-        diamond(x,y,17,hot and bright or gold)
-        text("+",x,y,25,BG,"c")
+        diamond(x,y,size+2,BG)
+        diamond(x,y,size,hot and bright or pending and cyan or gold)
+        text(pending and "×" or "+",x,y,size*1.4,BG,"c")
       end
     end
   end
@@ -1036,7 +1207,7 @@ local function overhead()
       box(x-46,y-12,92*(1-rule(pre.."remaining")/(works.seconds*2)),3,gold)
     end
   end
-  if drag and drag.b==1 and not drag.earth then
+  if drag and drag.b==1 and not drag.earth and not drag.map then
     local x,y=drag.x/scale,drag.y/scale
     box(x,y,mx-x,my-y,cyan,.11)
     color(cyan,.95)
@@ -1057,7 +1228,7 @@ local function overlay()
   if winner>=0 then
     local why=({"Relay dominance","Citadel destroyed","Fleet withdrawn"})[rule("reason")]
     text(why.."    /    "..timer(rule("seconds")),x+34,y+250,22,c)
-    text("Score    "..rule("score0").."  -  "..rule("score1").."      /      Eliminations    "..rule("kills0"),x+34,y+213,21,bright)
+    text((frontier and "Frontier    " or "Score    "..rule("score0").."  -  "..rule("score1")).."      /      Eliminations    "..rule("kills0"),x+34,y+213,21,bright)
     button(x+34,y+102,406,55,"NEW SKIRMISH",replay,true)
     button(x+34,y+42,406,46,"QUIT",quit)
   else
@@ -1073,8 +1244,19 @@ local function overlay()
   end
 end
 function battlefield()
+  if frontier then
+    orders[1]="Send squads to mines. Select Extractor and click gold ore to survey."
+    orders[2]="Protect mines and factories. Keep a reserve at the Citadel."
+  else
+    orders[1]="Take relays. Ranged units kite while reloading."
+    orders[2]="Protect owned relays and keep a reserve at home."
+  end
   overhead()
   tacticalMap()
+  if drag and drag.survey and drag.map then
+    local x,y=drag.x/scale,drag.y/scale
+    box(x,y,mx-x,my-y,gold,.36)
+  end
   topBar()
   controls()
   if slow then
@@ -1088,6 +1270,8 @@ function battlefield()
   elseif placement then
     box(W/2-271,H-133,542,34,BG,.9)
     text(placement=="rally" and "CLICK TERRAIN TO SET RALLY    /    ESC CANCELS" or
+      frontier and (placement=="extractor" and "CLICK GOLD ORE OR DRAG A BOX TO SURVEY" or
+      placement:upper().."    /    "..(F.preview or "CHOOSE LEVEL GROUND")) or
       placement:upper().."    /    CLICK A GOLD SITE    /    ESC CANCELS",W/2,H-116,17,gold,"c")
   elseif clock<expires then
     local width=math.max(292,bold:GetTextWidth(notice)*18+40)
@@ -1120,15 +1304,35 @@ function MousePress(x,y,b)
   for i=#buttons,1,-1 do
     local r=buttons[i]
     if inside(r[1],r[2],r[3],r[4]) then
-      if b==1 then r[5]() elseif b==3 and r[6] then r[6]() end
+      -- A survey may start directly on a deposit. Defer its single click until release.
+      if b==1 and r[7] and placement=="extractor" then
+        local _,map=fieldPoint(x,y)
+        drag={survey=true,x=x,y=y,b=b,map=map,click=r[5]}
+      elseif b==1 then r[5]() elseif b==3 and r[6] then r[6]() end
       return true
     end
   end
   if not playing and not help then drag={b=0,x=x,y=y} return true end
   if help or paused or winner>=0 then return true end
   local p,map=fieldPoint(x,y)
+  if frontier and placement=="extractor" and b==1 and (map or my>274) then
+    drag={survey=true,x=x,y=y,b=b,map=map}
+    return true
+  end
   if terrainTools[placement] and p and b==1 and not map and my>274 then
     drag={earth=placement,p=p,b=b}
+    return true
+  end
+  if frontier and (placement=="factory" or placement=="generator") and p and b==1 and (map or my>274) then
+    local ok,reason=F.check(0,placement,p[1],p[3],cfg.pads)
+    if ok then
+      send(string.format("place %s %d %d",placement,p[1],p[3]))
+      local _,_,_,shift=S.GetModKeyState()
+      if not shift then placement=nil end
+    else
+      F.preview=reason
+      sound("click")
+    end
     return true
   end
   if placement=="rally" and p and b==1 then
@@ -1162,6 +1366,31 @@ function MouseRelease(x,y,b)
     return
   end
   if not d or d.b~=b then return end
+  if d.survey then
+    if placement~="extractor" or paused or winner>=0 then return end
+    if d.click and math.abs(d.x-x)+math.abs(d.y-y)<6 then d.click() return end
+    local ids={}
+    for i,pad in ipairs(cfg.pads) do
+      if available(i,pad) then
+        local a,b,depth
+        if d.map then
+          a=(mapInset+pad.x*mapSpan/mapX)*scale
+          b=(mapInset+(1-pad.z/mapZ)*mapSpan)*scale
+        else
+          a,b,depth=S.WorldToScreenCoords(pad.x,S.GetGroundHeight(pad.x,pad.z),pad.z)
+        end
+        if (not depth or depth>0 and depth<1) and (a-d.x)*(a-x)<=0 and (b-d.y)*(b-y)<=0 then
+          ids[#ids+1]=i
+        end
+      end
+    end
+    if #ids>0 then
+      send("survey "..table.concat(ids," "))
+      notify("SURVEY    /    "..#ids.." DEPOSITS    /    ASSIGN SECURE UNITS","order")
+      placement=nil
+    end
+    return
+  end
   if d.earth then
     local p,map=fieldPoint(x,y)
     if p and not map and placement==d.earth and not paused and y/scale>274 then
@@ -1173,12 +1402,15 @@ function MouseRelease(x,y,b)
   local moved=math.abs(x-d.x)+math.abs(y-d.y)>9
   if b==1 then
     local ids={}
+    local stack=strategic.pick(x/scale,y/scale,0)
     if moved then
       for _,id in ipairs(S.GetTeamUnits(0)) do
         local a,h,z=S.GetUnitViewPosition(id)
         local px,py=S.WorldToScreenCoords(a,h+17,z)
         if (px-d.x)*(px-x)<=0 and (py-d.y)*(py-y)<=0 then ids[#ids+1]=id end
       end
+    elseif stack then
+      ids=stack.ids
     else
       local kind,id=S.TraceScreenRay(x,y)
       if kind=="unit" then
@@ -1192,9 +1424,15 @@ function MouseRelease(x,y,b)
     local _,_,_,shift=S.GetModKeyState()
     selectUnits(ids,shift)
     if #selection>0 then sound("click") end
-  elseif b==3 and d.p then
+  elseif b==3 then
     local p=fieldPoint(x,y) or d.p
     local kind,id=S.TraceScreenRay(x,y)
+    local group=strategic.pick(x/scale,y/scale,1)
+    if group and not moved and not d.map then
+      kind,id="unit",group.ids[1]
+      p={S.GetUnitViewPosition(id)}
+      if not p[1] then return end
+    elseif not d.p then return end
     if moved then
       issue(string.format("line %d %d %d %d",d.p[1],d.p[3],p[1],p[3]))
     elseif not d.map and kind=="unit" and S.GetUnitTeam(id)==1 then
@@ -1212,12 +1450,20 @@ function MouseWheel(up)
   elseif playing and not paused and winner<0 then
     local px,py=S.GetMouseState()
     local p,map=fieldPoint(px,py)
-    if up and not tracking and p and not map and (clean or py>232*scale) then
-      cam.x=cam.x+(p[1]-cam.x)*.19
-      cam.z=cam.z+(p[3]-cam.z)*.19
+    local near=54
+    if tracking then
+      local r=cfg.roster[UnitDefs[S.GetUnitDefID(tracking)].name]
+      near=math.max(near,r.radius*2.1)
     end
-    cam.dist=clamp(cam.dist*(up and .81 or 1/.81),82,maxZoom)
-    pan(.12)
+    local d=clamp(cam.dist*(up and .81 or 1/.81),near,maxZoom)
+    if up and not tracking and p and not map and (clean or py>274*scale) then
+      cam.x,cam.z=strategic.anchor(cam.x,cam.z,p[1],p[3],cam.angle,cam.dist,d,maxZoom,H,clean)
+    elseif d==maxZoom and not tracking then
+      cam.x,cam.z=mapX*.5,mapZ*.5
+      cam.angle=0
+    end
+    cam.dist=d
+    pan(.14)
   end
   return true
 end
@@ -1226,7 +1472,10 @@ function KeyPress(key,mods,repeating)
   if key==27 and placement and not paused then placement,drag=nil,nil return true end
   if key==118 or key==104 then placement=nil end
   if key==118 and not paused and not help and winner<0 then
-    if not repeating then clean,drag,buttons=not clean,nil,{} end
+    if not repeating then
+      clean,drag,buttons=not clean,nil,{}
+      if playing and cam.dist>maxZoom*.56 then pan(.18) end
+    end
     return true
   end
   if key==27 and clean then clean=false return true end
@@ -1287,7 +1536,15 @@ function KeyPress(key,mods,repeating)
       notify("SELECT A UNIT TO FOLLOW")
     end
   elseif key==32 then cam.pitch=2.60 focus(homeX,homeZ,995)
-  elseif key==9 then cam.angle,cam.pitch=0,3.025 focus(mapX/2,mapZ/2,maxZoom)
+  elseif key==9 then
+    if not repeating then
+      if cam.dist==maxZoom and cam.x==mapX/2 and cam.z==mapZ/2 then
+        cam,returnView=returnView or openingCamera(),nil
+        pan(.32)
+      else
+        fullMap(.32)
+      end
+    end
   elseif key==97 and mods.ctrl then selectUnits(S.GetTeamUnits(0))
   elseif key==120 then selectUnits({})
   elseif key==97 or key==119 or key==115 or key==100 or key==113 or key==101 then
@@ -1309,7 +1566,11 @@ function DrawWorld()
   gl.DepthTest(false)
   gl.LineWidth(2)
   for i,pad in ipairs(cfg.pads) do
-    if available(i,pad) then ring(pad.x,pad.z,cfg.industry[pad.kind].radius,gold,.94) end
+    if frontier and pad.kind=="extractor" and rule("pad"..i,-1)<0 then
+      local pending=rule("claim"..i)>0
+      ring(pad.x,pad.z,pending and 85 or 46,pending and cyan or gold,placement=="extractor" and .95 or .52)
+      if pending then ring(pad.x,pad.z,63,cyan,.9) end
+    elseif available(i,pad) then ring(pad.x,pad.z,cfg.industry[pad.kind].radius,gold,.94) end
     if factoryIndex==i then ring(pad.x,pad.z,96,cyan,.92) end
   end
   for i=1,rule("earthCount") do
@@ -1317,6 +1578,23 @@ function DrawWorld()
     local x,z=rule(pre.."x"),rule(pre.."z")
     ring(x,z,works.radius,gold,.64)
     if rule(pre.."kind")=="ramp" then ring(rule(pre.."ex"),rule(pre.."ez"),works.radius,gold,.64) end
+  end
+  if frontier and (placement=="factory" or placement=="generator") then
+    local p,map=fieldPoint(S.GetMouseState())
+    if p and (my>274 or map) then
+      local x,z=F.snap(placement,p[1],p[3])
+      local ok,reason=F.check(0,placement,x,z,cfg.pads)
+      F.preview=ok and "BUILD HERE    /    SHIFT TO REPEAT" or reason
+      local half=cfg.industry[placement].size*8
+      ring(x,z,F.reach,ok and cyan or red,.42)
+      color(ok and cyan or red,.95)
+      gl.BeginEnd(GL.LINE_LOOP,function()
+        for _,corner in ipairs({{-1,-1},{1,-1},{1,1},{-1,1}}) do
+          local a,b=x+corner[1]*half,z+corner[2]*half
+          gl.Vertex(a,S.GetGroundHeight(a,b)+4,b)
+        end
+      end)
+    end
   end
   if terrainTools[placement] then
     local p,map=fieldPoint(S.GetMouseState())
@@ -1353,7 +1631,8 @@ function DrawWorld()
     local c=palette[rule("owner"..i,-1)]
     ring(p[1],p[2],cfg.radius,c,.42)
   end
-  for _,id in ipairs(selection) do
+  local tactical=CalderaStrategicView()
+  for _,id in ipairs(tactical and {} or selection) do
     local x,_,z=S.GetUnitViewPosition(id)
     if x then
       local name=UnitDefs[S.GetUnitDefID(id)].name
@@ -1372,17 +1651,24 @@ function DrawWorld()
     if p then
       -- Draw the same slots the simulation will assign, including folded
       -- ranks on a short drag and individual clearance for large units.
-      local squad={}
-      for _,id in ipairs(#selection>0 and selection or S.GetTeamUnits(0)) do
-        if isMobile(id) then
-          squad[#squad+1]={id=id,name=UnitDefs[S.GetUnitDefID(id)].name}
+      local preview=drag.preview
+      if not preview or x~=preview.x or y~=preview.y or clock-preview.time>.15 then
+        local squad={}
+        for _,id in ipairs(#selection>0 and selection or S.GetTeamUnits(0)) do
+          if isMobile(id) then
+            squad[#squad+1]={id=id,name=UnitDefs[S.GetUnitDefID(id)].name}
+          end
         end
+        local moved=math.abs(x-drag.x)+math.abs(y-drag.y)>9
+        local slots=formations.assign(squad,math.floor(drag.p[1]),math.floor(drag.p[3]),
+            moved and math.floor(p[1]) or nil,moved and math.floor(p[3]) or nil)
+        preview={squad=squad,slots=slots,x=x,y=y,time=clock}
+        drag.preview=preview
       end
-      local moved=math.abs(x-drag.x)+math.abs(y-drag.y)>9
-      local slots=formations.assign(squad,math.floor(drag.p[1]),math.floor(drag.p[3]),
-          moved and math.floor(p[1]) or nil,moved and math.floor(p[3]) or nil)
-      for i,slot in ipairs(slots) do
-        ring(slot[1],slot[2],cfg.roster[squad[i].name].radius,cyan,.87)
+      for i,slot in ipairs(preview.slots) do
+        local r=cfg.roster[preview.squad[i].name].radius
+        color(cyan,.87)
+        gl.DrawGroundCircle(slot[1],S.GetGroundHeight(slot[1],slot[2]),slot[2],r,tactical and 10 or 32)
       end
     end
   end

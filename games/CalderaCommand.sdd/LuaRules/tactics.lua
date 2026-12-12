@@ -15,18 +15,24 @@ end
 
 -- Projected damage is nominal. Apply the same non-stacking escort bonus
 -- that UnitPreDamaged will use if the escort stays in range.
-local function remaining(id,target,emp)
+local function remaining(id,target,emp,shields)
     local hp,max,stun=S.GetUnitHealth(target)
     if not hp or hp<=0 then return 0 end
     local damage,disable=volleys.incoming(target,id)
-    if (damage>0 or disable>0) and cfg.roster[definition(target).name] then
-        local x,_,z=S.GetUnitPosition(target)
-        for _,ally in ipairs(S.GetUnitsInCylinder(x,z,cfg.shieldRadius,S.GetUnitTeam(target))) do
-            if ally~=target and definition(ally).name=="aegis" and not S.GetUnitIsStunned(ally) then
-                damage,disable=damage*.65,disable*.65
-                break
+    if (damage>0 or emp and disable>0) and cfg.roster[definition(target).name] then
+        local factor=shields and shields[target]
+        if not factor then
+            local x,_,z=S.GetUnitPosition(target)
+            factor=1
+            for _,ally in ipairs(S.GetUnitsInCylinder(x,z,cfg.shieldRadius,S.GetUnitTeam(target))) do
+                if ally~=target and definition(ally).name=="aegis" and not S.GetUnitIsStunned(ally) then
+                    factor=.65
+                    break
+                end
             end
+            if shields then shields[target]=factor end
         end
+        damage,disable=damage*factor,disable*factor
     end
     if damage>=hp then return 0 end
     if emp then return max-(stun or 0)-disable,max end
@@ -54,37 +60,66 @@ local function open(id,target)
     return true
 end
 
-local function choose(u,x,z,range)
+-- Shield coverage is common to all attackers choosing in one frame. Damage
+-- reservations change after each decision and must always be read live.
+local shieldFrame,shields
+local scanLimit=24
+local function choose(u,x,z,range,frame)
+    local enemies=S.GetUnitsInCylinder(x,z,range+36,1-u.team)
+    local n=#enemies
+    if n==0 then return end
+    if shieldFrame~=frame then shieldFrame,shields=frame,{} end
     local id=u.id
     local _,burst,emp=volleys.profile(id)
     local best,score,blocked,nearest
-    for _,target in ipairs(S.GetUnitsInCylinder(x,z,range+36,1-u.team)) do
-        if S.GetUnitWeaponTestTarget(id,1,target) then
-            local tx,_,tz=S.GetUnitPosition(target)
-            local d=math.sqrt((tx-x)^2+(tz-z)^2)
-            local hp,max=remaining(id,target,emp)
-            if hp>0 and open(id,target) then
-                local def=definition(target)
-                -- Finish damaged units, prefer threats to harmless structures,
-                -- and avoid switching away for marginal improvements.
-                local value=1-hp/max-d/range*.55
-                if def.maxWeaponRange>0 then value=value+.7 end
-                if hp<=burst then value=value+.65 end
-                if target==u.aim then value=value+.35 end
-                if S.GetUnitIsStunned(target) then value=value-.65 end
-                if not score or value>score or value==score and target<best then
-                    best,score=target,value
-                end
-            elseif hp>0 and d<range*.98 and (not nearest or d<nearest) then
-                blocked,nearest=target,d
-            end
+    local function consider(target)
+        if not S.GetUnitWeaponTestTarget(id,1,target) then return end
+        local tx,_,tz=S.GetUnitPosition(target)
+        local d=math.sqrt((tx-x)^2+(tz-z)^2)
+        local hp,max=remaining(id,target,emp,shields)
+        if hp<=0 then return end
+        -- Finish damaged units, prefer threats to harmless structures,
+        -- and avoid switching away for marginal improvements.
+        local value=1-hp/max-d/range*.55
+        if definition(target).maxWeaponRange>0 then value=value+.7 end
+        if hp<=burst then value=value+.65 end
+        if target==u.aim then value=value+.35 end
+        if S.GetUnitIsStunned(target) then value=value-.65 end
+        -- An inferior alternative cannot displace an open shot. Skip the
+        -- more expensive ballistic ray and muzzle checks for that candidate.
+        if score and (value<score or value==score and target>=best) then return end
+        if open(id,target) then
+            best,score=target,value
+        elseif d<range*.98 and (not nearest or d<nearest) then
+            blocked,nearest=target,d
+        end
+    end
+    if n<=scanLimit then
+        for i=1,n do consider(enemies[i]) end
+    else
+        -- Keep the current focus and the closest immediate threat, then
+        -- spread searches across a dense group. Rotate the sample each pass
+        -- and offset it per unit so the whole line doesn't pick one subset.
+        local prior=u.aim
+        if prior and S.GetUnitTeam(prior)==1-u.team then consider(prior) end
+        local closest=S.GetUnitNearestEnemy(id,range)
+        if closest and closest~=prior and S.GetUnitTeam(closest)==1-u.team then consider(closest) end
+        local offset=u.slot+math.floor(frame/15)
+        for i=0,scanLimit-1 do
+            local target=enemies[1+(offset+math.floor(n*i/scanLimit))%n]
+            if target~=prior and target~=closest then consider(target) end
         end
     end
     return best,blocked
 end
 
 local function maneuver(u,target,x,z,range,frame,step)
-    local p=nav.position(u,target,x,z,range,step)
+    local p,deferred=nav.position(u,target,x,z,range,step)
+    if deferred then
+        -- Earlier callers are now cooling down. Let the next group take
+        -- its turn at the following strategy update.
+        u.probe=frame+15
+    end
     if not p then return false end
     local tx,_,tz=S.GetUnitPosition(target)
     u.action={target=target,tx=tx,tz=tz,p=p,step=step,
@@ -173,7 +208,7 @@ function M.update(u,x,z,frame,focus)
         return true
     end
 
-    local target,blocked=choose(u,x,z,range)
+    local target,blocked=choose(u,x,z,range,frame)
     local moving=false
     if u.mode==1 or u.mode==2 then
         if target then

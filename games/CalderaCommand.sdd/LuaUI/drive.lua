@@ -9,6 +9,7 @@ local height = {wisp=14, strider=38, bastion=36, lance=21, citadel=98,
                 factory=60,generator=58,extractor=50,
                 mite=8,kiln=22,needle=18,arc=11,mender=20,aegis=37,tempest=33,titan=87}
 local maxDistance = 2700
+local hidden=false
 local function clamp(v) return math.max(0, math.min(1,v)) end
 local function jitter() return math.random() * 2 - 1 end
 
@@ -127,15 +128,16 @@ local function wisp(id,rig,x,y,z,throttle,opacity)
   end
 end
 
-local function sample(id,cx,cy,cz)
+local function sample(id,cx,cy,cz,large)
   local def=S.GetUnitDefID(id)
   if not def then return end
   local kind=UnitDefs[def].name
   if not height[kind] then return end
   local x,y,z=S.GetUnitViewPosition(id)
   if not x then return end
-  local distance=math.sqrt((cx-x)^2+(cy-y)^2+(cz-z)^2)
-  if distance>maxDistance then return end
+  local distance2=(cx-x)^2+(cy-y)^2+(cz-z)^2
+  if distance2>maxDistance*maxDistance then return end
+  local distance=math.sqrt(distance2)
   local opacity=clamp((maxDistance-distance)/1060)
   local unit=motion[id]
   if not unit or unit.def~=def then
@@ -143,11 +145,17 @@ local function sample(id,cx,cy,cz)
     motion[id]=unit
   end
   unit.seen=frame
+  -- Spread joint and suspension probes over four ticks in a crowd.
+  -- Nearby exhaust still follows its moving nozzle on every render.
+  if large and distance>820 then
+    if unit.nextProbe and frame<unit.nextProbe then return end
+    unit.nextProbe=frame+(unit.nextProbe and 4 or 1+id%4)
+  end
   if not rigs[def] then rigs[def]=S.GetUnitPieceMap(id) end
   local vx,_,vz=S.GetUnitVelocity(id)
   local speed=math.sqrt(vx*vx+vz*vz)*30
   if kind=="wisp" then
-    wisp(id,rigs[def],x,y,z,clamp(speed/120),opacity)
+    if not large or distance<=820 then wisp(id,rigs[def],x,y,z,clamp(speed/120),opacity) end
   elseif speed>3 then
     if kind=="lance" or kind=="tempest" or kind=="aegis" or kind=="needle" then
       local fx,_,fz=S.GetUnitDirection(id)
@@ -189,13 +197,23 @@ function drive.update(_,playing,paused)
   local now=S.GetGameFrame()
   if lastPlaying~=playing or now<frame then reset() end
   lastPlaying=playing
+  -- Tactical contacts have no animated meshes. Skip both the visibility
+  -- query and the entire particle pass while the strategic overlay is up.
+  local x,y,z=S.GetCameraPosition()
+  if (CalderaStrategicView and CalderaStrategicView()) or y>maxDistance+800 then
+    if not hidden then reset() end
+    hidden=true
+    return
+  end
+  hidden=false
   if paused then return end
   -- The simulation clock already accounts for pause and changes in game speed.
   time=(now+S.GetFrameTimeOffset())/30
   frame=now
   jetCount=0
-  local x,y,z=S.GetCameraPosition()
-  for _,id in ipairs(S.GetVisibleUnits(-1,60,false) or {}) do sample(id,x,y,z) end
+  local visible=S.GetVisibleUnits(-1,60,false) or {}
+  local large=#visible>128
+  for _,id in ipairs(visible) do sample(id,x,y,z,large) end
   for id,state in pairs(motion) do
     if state.seen~=frame then motion[id]=nil end
   end
@@ -265,6 +283,7 @@ local function drawLight()
 end
 
 function drive.draw()
+  if hidden then return end
   local camera=S.GetCameraVectors()
   right,up=camera.right,camera.up
   gl.DepthTest(true)

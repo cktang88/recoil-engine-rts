@@ -148,3 +148,79 @@ class Surface(Piece):
             radial=x[:,None]*side+y[:,None]*up
             layers.append(row[:3]+max(.006,row[3])*radial)
         self._skin(np.array(layers),mat)
+
+
+def bake_ambient(model):
+    """Estimate hemispherical accessibility at the bind pose for every LOD.
+
+    A directional depth image made from the full mesh supplies visibility
+    to the simplified meshes as well. This keeps shadows around a panel
+    stable as its neighbours change detail. Cap distant occlusion because
+    an arm or turret can move away from its bind pose.
+    """
+    from scipy.ndimage import maximum_filter
+    parts=[]
+    samples=[]
+    def gather(piece,origin):
+        pos=origin+piece.offset
+        if len(piece.verts):
+            verts=np.asarray(piece.verts,dtype=np.float32)
+            world=verts[:,:3]+np.asarray(pos,dtype=np.float32)
+            parts.append((piece,world,verts[:,3:6]))
+            if not piece.name.startswith(('mid_','far_')):
+                samples.append(world[np.asarray(piece.tris)])
+        for child in piece.children:
+            gather(child,pos)
+
+    gather(model,np.zeros(3))
+    if not samples:
+        return
+    xyz=np.concatenate([x for _,x,_ in parts])
+    normal=np.concatenate([n for _,_,n in parts])
+    center=(xyz.min(axis=0)+xyz.max(axis=0))*.5
+    scale=190/max(1,np.ptp(xyz,axis=0).max())
+    xyz=(xyz-center)*scale
+    triangles=(np.concatenate(samples)-center)*scale
+    # Sample the interior of broad faces. The deterministic low discrepancy
+    # sequence spreads points over each projected triangle without a UV map.
+    a,b,c=triangles.transpose(1,0,2)
+    area=np.linalg.norm(np.cross(b-a,c-a),axis=1)*.5
+    count=np.ceil(area*1.4).astype(np.intp)
+    index=np.repeat(np.arange(len(count)),count)
+    phase=np.arange(len(index),dtype=np.float64)+.5
+    u=np.sqrt((phase*.754877666)%1).astype(np.float32)[:,None]
+    v=((phase*.569840291)%1).astype(np.float32)[:,None]
+    cloud=a[index]*(1-u)+u*(b[index]*v+c[index]*(1-v))
+    points=np.concatenate((xyz,cloud))
+    shade=np.zeros(len(xyz),dtype=np.float32)
+    weight=shade.copy()
+    size=352
+    # Antipodal views ensure that every normal receives the same treatment.
+    for i in range(10):
+        y=(i+.5)/10
+        r=np.sqrt(1-y*y)
+        theta=i*2.39996323
+        direction=np.array([np.sin(theta)*r,y,np.cos(theta)*r],dtype=np.float32)
+        side=np.array([np.cos(theta),0,-np.sin(theta)],dtype=np.float32)
+        up=np.cross(direction,side)
+        def project(axis):
+            return points[:,0]*axis[0]+points[:,1]*axis[1]+points[:,2]*axis[2]
+        z=project(direction)
+        pixel=(project(side)+size*.5).astype(np.int32)+size*(project(up)+size*.5).astype(np.int32)
+        nz=(normal*direction).sum(axis=1)
+        for sign in (-1,1):
+            depth=np.full(size*size,-1.e6,dtype=np.float32)
+            np.maximum.at(depth,pixel,z*sign)
+            depth=maximum_filter(depth.reshape(size,size),size=3).ravel()
+            delta=depth[pixel[:len(xyz)]]-z[:len(xyz)]*sign
+            cosine=np.maximum(0,nz*sign)
+            # Slope-dependent bias rejects samples of the same plane.
+            blocked=np.clip((delta*cosine-1.8)*.8,0,1)
+            shade+=blocked*cosine/(1+(delta/45)**2)
+            weight+=cosine
+
+    access=1-shade/np.maximum(weight,.001)
+    offset=0
+    for piece,verts,_ in parts:
+        piece.access=access[offset:offset+len(verts)]
+        offset+=len(verts)

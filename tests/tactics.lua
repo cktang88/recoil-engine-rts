@@ -108,3 +108,51 @@ assert(not update(needle) and not orders[9],"kite interrupted direct move")
 needle.mode,needle.manual=2,nil
 assert(update(needle) and orders[9][1]==CMD.MOVE and orders[9][2]<1000,"no reload step")
 print("Target priority, shielding, EMP, manual focus and skirmish limits passed")
+
+-- Bound dense target scoring while rotating the sampled candidates.
+-- The nearest threat and previous aim have guaranteed slots in the scan.
+local checks,seen=0,{}
+enemies={}
+for i=1,300 do
+    local id=i+100
+    enemies[i]=id
+    units[id]="mite"
+    UnitDefs[id]=UnitDefs[5]
+end
+Spring.GetUnitNearestEnemy=function() return 400 end
+Spring.GetUnitWeaponTestTarget=function(id,w,enemy)
+    checks=checks+1
+    seen[enemy]=true
+    return enemy==400
+end
+t.clear(a)
+for i=1,15 do
+    frame=frame+15
+    checks=0
+    update(a)
+    assert(a.aim==400,"nearest skipped in dense group")
+    assert(checks<=26,"unbounded target scans")
+end
+for _,id in ipairs(enemies) do assert(seen[id],"stale target sample") end
+
+-- Distinct per-army quotas prevent one large wave monopolizing the search.
+-- Test a deliberately unreachable point so all five path probes are used.
+local requests=0
+UnitDefs[1].moveDef={id=1}
+UnitDefs[2].moveDef={id=1}
+Spring.RequestPath=function() requests=requests+1 end
+Spring.GetUnitWeaponHaveFreeLineOfFire=function() return true end
+local nav=t.nav
+frame=frame+15
+for i=1,50 do
+    local p,deferred=nav.position(a,5,1000,1000,365)
+    assert(not p and (not not deferred)==(i>12))
+end
+assert(requests==60,"unbounded path queries")
+b.team=1
+nav.position(b,5,1000,1000,365)
+assert(requests==65,"shared flank quota")
+frame=frame+15
+nav.position(a,5,1000,1000,365)
+assert(requests==70,"flank quota did not reset")
+print("Dense target rotation and per-army path budgets passed")

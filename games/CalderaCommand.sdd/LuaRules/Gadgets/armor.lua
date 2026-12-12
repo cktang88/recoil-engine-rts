@@ -28,6 +28,8 @@ end
 -- Pixels of projected hull diameter. Retain the previous tier through a
 -- small dead band so legs and camera easing do not cause rapid switching.
 local rigs,previous,seen={},{},{}
+local roster=VFS.Include("config.lua").roster
+local hidden={}
 local function tier(id,pixels)
   local last=previous[id]
   if pixels>(last==1 and 127 or 148) then return 1 end
@@ -66,15 +68,44 @@ local function draw(id,level,rig)
 end
 
 function gadget:UnitDestroyed(id)
-  previous[id]=nil
+  previous[id],hidden[id]=nil,nil
   impacts.remove(id)
 end
 
 -- Override only the opaque pass. Recoil still draws articulated shadow casters.
 function gadget:DrawWorldPreUnit()
   if not shader then return end
-  local units=Spring.GetVisibleUnits(-1,120,false)
+  local strategic=Script.LuaUI("CalderaStrategicView") and Script.LuaUI.CalderaStrategicView()
+  local units=Spring.GetVisibleUnits(-1,120,strategic)
   if not units then return end
+  -- The tactical map already represents mobile contacts with class glyphs.
+  -- Skip their piece transforms, lighting and shadow passes at this scale.
+  -- Structures still use the normal material and terrain lighting.
+  if strategic then
+    local buildings={}
+    for _,id in ipairs(units) do
+      if roster[UnitDefs[Spring.GetUnitDefID(id)].name] then
+        if not hidden[id] then
+          Spring.SetUnitEngineDrawMask(id,0)
+          Spring.SetUnitIconDraw(id,false)
+          hidden[id]=true
+        end
+      else
+        buildings[#buildings+1]=id
+      end
+    end
+    if not seen.icons then
+      seen.icons=true
+      Spring.Echo("CALDERA strategic icons",#units-#buildings)
+    end
+    units=buildings
+  elseif next(hidden) then
+    for id in pairs(hidden) do
+      Spring.SetUnitIconDraw(id,true)
+      Spring.SetUnitEngineDrawMask(id,254)
+    end
+    hidden={}
+  end
   impacts.update()
   lights.collect(units,Spring.GetCameraPosition())
   local ground=lights.terrain()
@@ -127,7 +158,10 @@ end
 
 function gadget:Shutdown()
   if shader then
-    for _,id in ipairs(Spring.GetAllUnits()) do Spring.SetUnitEngineDrawMask(id,255) end
+    for _,id in ipairs(Spring.GetAllUnits()) do
+      Spring.SetUnitEngineDrawMask(id,255)
+      if hidden[id] then Spring.SetUnitIconDraw(id,true) end
+    end
     lights.release()
     impacts.release()
     contours.release()

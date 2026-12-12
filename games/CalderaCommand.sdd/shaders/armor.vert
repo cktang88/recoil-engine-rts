@@ -6,6 +6,7 @@ out vec3 N;
 out vec3 eye;
 out vec2 uv;
 out vec3 localPos;
+out float accessLight;
 void main(){
     vec4 pos=gl_ModelViewMatrix*gl_Vertex;
     N=normalize(mat3(invView)*gl_NormalMatrix*gl_Normal);
@@ -17,6 +18,10 @@ void main(){
     pos.xyz+=delta*mat3(invView);
     eye-=delta;
     uv=gl_MultiTexCoord0.st;
+    // Decode bind-pose ambient visibility before interpolation. The base
+    // V coordinate stays in the high bits for the native material fallback.
+    accessLight=fract(uv.y*4096.);
+    uv.y=(floor(uv.y*4096.)+.5)/4096.;
     localPos=gl_Vertex.xyz;
     gl_Position=gl_ProjectionMatrix*pos;
 }

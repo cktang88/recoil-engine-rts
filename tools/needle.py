@@ -3,15 +3,22 @@ from math import pi, cos, sin, tau
 
 import numpy as np
 
-from models import (WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW,
-                    GOLD, RED, LIGHT, NAVY, rotation)
-from surface import Surface
+if __package__:
+    from .models import (WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW,
+                         GOLD, RED, LIGHT, NAVY, rotation)
+    from .surface import Surface
+    from .bastion import frame
+else:
+    from models import (WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW,
+                        GOLD, RED, LIGHT, NAVY, rotation)
+    from surface import Surface
+    from bastion import frame
 
 
-def wheel(body, index, side, z, radius):
+def wheel(body, index, side, z, radius, span=13):
     # The animated wheel pivots, contact patches and track spacing match drive.lua
     # and machine.lua. Work in wheel space with local +Z pointing outboard.
-    p = body.child('wheel'+str(index), (side*13, radius, z))
+    p = body.child('wheel'+str(index), (side*span, radius, z))
     p.axes = rotation(0, side*pi/2)
     r, w = radius, radius*.49
     p.loft([(0,0,depth*w,size*r,size*r) for depth,size in
@@ -88,130 +95,113 @@ def lower_hull(m):
         m.box((s*5.94,9.19,-20.89),(1.06,.43,.17),RED,0)
 
 
-def side_gear(m, s):
-    # Small cantilevered rear racks leave the outer shoulders of the tires bare.
-    m.strut((s*6.52,8.35,-17.21),(s*9.71,13.1,-17.21),.61,ARMOR,n=8)
-    m.box((s*10,13.41,-13.86),(7.92,.73,13.47),DARK,.13)
-    m.box((s*10.93,13.82,-13.92),(5.92,.48,13),GRAY,.08)
-    m.box((s*10.98,14.65,-14.82),(5.71,1.67,10.52),TEAM,.14,slope=.9)
-    if s > 0:
-        m.vents(s*10.97,15.51,-15.94,3.81,6.22,7)
-    else:
-        # Twin strapped field cases on the port shelf, open cooling on the right.
-        for z in (-17.98,-14.65):
-            m.box((-11.18,16.24,z),(4.54,1.61,3.01),DARK,.11)
-            m.box((-11.18,17.12,z),(4.53,.41,3),GRAY,.06)
-            for dx in (-1.42,1.42):
-                m.box((-11.18+dx,16.44,z),(.41,1.99,3.18),ARMOR,.02)
-                m.box((-11.18+dx,17.46,z+.67),(.54,.14,.49),STEEL,0)
-        m.tube([(-13.23,14.68,-19.14),(-14.34,15.94,-19),
-                (-14.34,15.94,-13.05),(-13.23,14.68,-12.94)],.18,DARK,8)
-    m.box((s*11,15.5,-11.55),(4.48,.16,.76),WHITE,0)
-    m.box((s*11,15.5,-10.69),(4.48,.15,.33),WHITE,0)
-    m.box((s*13.66,12.27,-8.2),(.66,3.53,2.79),ARMOR,.1,(.52,0,0))
+def shell(m,sections,material):
+    """Faceted armor swept along Z. Each X/Y plane has a separate shoulder cut."""
+    rings=[]
+    for x,y,z,w,h,c in sections:
+        # Work in a local frame with Y along the length of the body.
+        rings.append([(x+a,z,b-y) for a,b in (
+            (w-c,h),(c-w,h),(-w,h-c),(-w,c-h),
+            (c-w,-h),(w-c,-h),(w,c-h),(w,h-c))])
+    m.hull((0,0,0),rings,material,(pi/2,0,0))
 
-    # Narrow equipment locker between the wheels. The flanking rails are
-    # continuous through the bends so they also read at grazing angles.
-    m.box((s*9.91,7.77,.36),(5.78,6.62,10.82),DARK,.2,slope=.85,lean=-.58)
-    m.box((s*10.11,10.44,-.44),(5.72,2.81,10.9),NAVY,.13,slope=.81)
-    m.box((s*12.76,8.62,.14),(.81,5.17,9.16),GRAY,.12)
-    m.box((s*13.19,8.68,.14),(.29,4.6,8.27),ARMOR,.06)
-    for i in range(6):
-        m.box((s*13.37,8.54,-2.96+i*1.18),(.24,2.52,.55),BLACK,0,(.37,0,0))
-    m.hatch(s*10.32,11.95,-.39,4.39,7.93,GRAY)
-    for dz in (-3.38,3.56):
-        for dy in (-1.83,1.83):
-            m.disc((s*13.41,8.62+dy,dz),.16,.24,STEEL,'x',6,bevel=0)
-    m.box((s*13.51,10.32,.41),(.25,.48,3.27),GRAY,.07)
-    m.box((s*13.68,10.32,1.29),(.15,.35,1.02),GOLD,0)
-    m.tube([(s*8,5.5,-6.2),(s*12.76,4.58,-5.08),(s*14.16,4.56,-3.78),
-            (s*14.16,4.56,3.66),(s*12.89,4.61,5.05),(s*8,5.37,6.67)],.39,ARMOR,8)
-    m.box((s*12.73,4.63,.07),(2.43,.29,7.31),GRAY,.07)
-    for i in range(7):
-        m.box((s*12.81,4.83,-2.89+i*.99),(1.56,.1,.39),DARK,0)
 
-    # The front wheel arches are split into folded plates on short supports.
-    m.box((s*9.55,11.94,12.24),(6.34,.65,9.56),DARK,.08)
-    m.box((s*9.62,12.49,12.34),(6.57,.56,9.16),GRAY,.09)
-    m.box((s*9.55,11.64,17.95),(6.03,.69,3.99),ARMOR,.12,(.52,0,0))
-    m.box((s*9.55,11.86,6.72),(6.09,.69,3.11),ARMOR,.12,(-.51,0,0))
-    m.box((s*10.66,12.93,12.1),(4.12,.64,8.01),TEAM,.11)
-    for dz in (-2.78,2.78):
-        m.box((s*10.65,13.27,12.1+dz),(3.54,.17,.39),ARMOR,0)
-        for dx in (-1.28,1.28):
-            m.disc((s*10.65+dx,13.41,12.1+dz),.16,.13,STEEL,n=6,bevel=0)
+def side_gear(m,s):
+    """Separated drive shoulders with deep vented sills between the wheels."""
+    with frame(m,(s*11,7.7,.4),(0,s*pi/2,0)):
+        m.box((0,0,0),(11.85,6.56,7.27),DARK,.17,slope=.86)
+        m.grille(0,.32,3.7,9.95,5.22,8)
+        m.box((0,-2.29,3.98),(11.78,.42,.83),TEAM,.07)
+    m.tube([(s*8,5.5,-6.2),(s*12.76,4.58,-5.08),(s*15.36,4.56,-3.78),
+            (s*15.36,4.56,3.66),(s*12.89,4.61,5.05),(s*8,5.37,6.67)],.39,ARMOR,8)
+    # The top planes taper inward to expose the outer edges of all four tires.
+    shell(m,[(13*s,12.1,-21,2.24,.75,.43),(12*s,13.53,-16,4.73,1.47,.87),
+             (11*s,13.36,-7,4.5,1.52,1.07),(10*s,11.9,-4,3.38,1.2,.74),
+             (10*s,11.28,5,3.01,1.26,.66)],TEAM)
+    with frame(m,(s*11.8,14.9,-11.4),(-.009,-s*.11,0)):
+        if s>0:
+            m.vents(0,0,0,6.21,7.46,8)
+        else:
+            m.hatch(0,0,0,6.28,7.63,GRAY)
+            m.tube([(-3.33,0,-2.78),(-3.33,.83,-2.31),(-3.33,.83,2.29),
+                    (-3.33,0,2.72)],.18,STEEL,8)
+    with frame(m,(12.2*s,14.34,-17.76),(-.41,-s*.15,0)):
+        for z in (-.71,.6):
+            m.box((0,.06,z),(5.09,.21,.63),WHITE,.08)
+    shell(m,[(11*s,11.01,4,3.76,1.24,.96),(12*s,12.56,10,4.18,1.27,.86),
+             (12*s,12.54,16,4.34,1.22,.77),(10.76*s,10.63,19.4,4.33,1.47,.96),
+             (10.4*s,8.02,22,3.97,1.31,.81)],ARMOR)
+    m.box((s*12.13,13.76,12.9),(7.1,.51,6.01),TEAM,.14)
+    m.box((s*12,14.08,12.99),(5.73,.24,4.96),GRAY,.09)
+    for i in (-1,1):
+        m.disc((s*12+2*i,14.18,11.38),.21,.19,DARK,n=8)
+    # Hinged split skids alongside the recessed nose, each with its own heel.
+    shell(m,[(10.82*s,8.71,18.73,3.86,2.31,1.34),(10.48*s,6.68,22.3,4.22,3.33,1.69),
+             (10.08*s,4.86,26.54,3.97,2.75,1.38),(9.73*s,3,33.3,2.78,1.39,.65)],DARK)
+    shell(m,[(10.64*s,9.36,19.42,4.07,1.98,1.11),(10.53*s,8.4,22.59,4.31,2.33,1.13),
+             (10.13*s,6.07,26.98,4.12,2.16,1.09),(9.64*s,3.56,33.41,2.87,1.48,.73)],TEAM)
+    with frame(m,(10.2*s,8.14,27.11),(.457,-s*.053,0)):
+        shell(m,[(0,0,-6.81,3.31,.38,.24),(0,.53,-5.64,3.6,.54,.31),
+                 (0,.32,.06,3.24,.63,.37),(0,-.07,6.87,2.32,.52,.37)],WHITE)
+        for i in (-1,1):
+            m.box((i*2.23,.91,-2.34),(.41,.41,5.02),ARMOR,.04)
+            m.disc((i*1.64,.58,5.17),.17,.22,ARMOR,n=8,bevel=0)
+        m.tube([(-.74,.58,2.87),(-.74,1.07,3.69),(.74,1.07,3.69),
+                (.74,.58,2.87)],.21,ARMOR,8)
+        m.box((0,.41,6.21),(3.84,.52,.91),GRAY,.08)
+        m.box((0,.41,6.75),(2.3,.22,.3),GOLD,0)
+    with frame(m,(10.57*s,11.09,19.93),(.56,0,0)):
+        m.box((0,0,0),(6.56,1.37,2.21),BLACK,.16)
+        m.box((0,.36,1.09),(4.77,.43,.42),LIGHT,.05)
+    for i in (-1,1):
+        m.disc((s*10.58+i*4.18,8.06,21.41),1.89,.61,ARMOR,'x',16)
+        m.disc((s*10.58+i*4.55,8.06,21.41),1.29,.37,GRAY,'x',12)
+        m.disc((s*10.58+i*4.75,8.06,21.41),.56,.23,DARK,'x',8)
 
 
 def cab(m):
-    # Asymmetric observation cell beside the air intake. A narrow recessed
-    # screen sits under the visor. Keep clear of the rotating upper assembly.
-    m.box((0,10.43,10.49),(16.04,2.96,18.17),GRAY,.18,slope=.91,lean=-1.41)
-    m.box((-3.43,12.2,9.82),(8.71,2.6,13.89),NAVY,.11,slope=.88,lean=-1.45)
-    m.box((-3.48,13.97,9.09),(8.12,1.53,12.5),BLACK,.12,slope=.89,lean=-1.06)
-    m.box((-3.49,14.95,8.49),(8.54,.69,12.44),GRAY,.11,slope=.93,lean=-.68)
-    m.box((-3.48,15.42,8.44),(7.34,.31,11.16),TEAM,.12)
-    m.hatch(-3.49,15.63,7.18,5.47,6.57,GRAY)
-    for x in (-6.95,-2.37,-.15):
-        m.box((x,13.88,14.8),(.45,2.27,.73),ARMOR,.08,(-.56,0,0))
-    m.box((-7.63,13.91,8.96),(.48,1.84,.73),ARMOR,.1)
-    m.tube([(-6.38,15.36,5.35),(-6.38,16.04,5.96),
-            (-6.38,16.04,10.14),(-6.38,15.36,10.81)],.14,ARMOR,8)
-    for x in (-5.4,-1.59):
-        m.disc((x,15.71,11.35),.24,1.52,ARMOR,'x',8,bevel=0)
-        m.box((x,15.65,11.85),(1.17,.25,.69),GRAY,.05)
-    m.box((4.1,12.39,9.47),(6.31,2.28,14.63),ARMOR,.12,slope=.94,lean=-.89)
-    m.vents(4.13,13.57,9.9,4.68,9.35,10)
-    m.box((.94,12.94,10.37),(.73,1.08,10.4),DARK,.08)
-
-    # Glacis, recessed radiator, two tiny work lamps and a tubular brush guard.
-    m.box((0,10.43,18.04),(14.11,1.51,6.26),GRAY,.11,(.38,0,0),slope=.95)
-    m.box((0,10.93,18.58),(7.08,1.11,5.39),ARMOR,.13,(.38,0,0))
-    m.grille(0,7.78,21.34,8.08,2.97,9)
-    m.box((0,5.46,21.58),(15.08,1.87,2.43),ARMOR,.11)
+    # A low central tub keeps the optical bench clear as it sweeps over the cab.
+    shell(m,[(0,11.4,1,7.55,2.71,1.84),(0,11.14,7.81,7.76,2.97,2.1),
+             (0,9.36,16.58,6.81,2.36,1.41),(0,8.73,21.39,5.77,1.75,.99)],NAVY)
+    with frame(m,(0,13.56,10.96),(.23,0,0)):
+        m.box((0,0,0),(10.55,.61,11.38),DARK,.2)
+        m.vents(-2.53,.42,-.13,4.22,7.9,9)
+        m.hatch(2.38,.42,-.13,4.65,7.92,WHITE)
+    m.grille(0,7.4,21.49,10.51,3.53,9)
+    m.box((0,10.19,21.38),(9,1.42,1.3),BLACK,.13)
+    m.box((0,10.15,22),(7.45,.47,.41),GLOW,0)
     for s in (-1,1):
-        m.box((s*6.26,8.11,20.45),(3.74,2.83,2.97),ARMOR,.18,lean=-.59)
-        m.box((s*6.38,8.33,21.68),(3.04,1.36,.72),BLACK,.09)
-        m.box((s*6.19,8.5,22.09),(1.74,.46,.19),LIGHT,0)
-        m.box((s*7.52,8.5,22.09),(.51,.46,.21),GOLD,0)
-        m.box((s*4.41,5.81,22.51),(.91,1.38,1.22),GRAY,.09)
-        m.disc((s*4.41,5.81,23.15),.32,.22,DARK,'z',8,bevel=0)
-        m.tube([(s*7.14,5.47,21.98),(s*8.51,6.21,22.44),
-                (s*8.51,9.33,22.42),(s*6.61,10.03,21.44),
-                (s*5.43,10.15,19.78)],.28,DARK,8)
+        m.ram((4.52*s,7,17.4),(7.84*s,4.29,26.2),.61)
 
 
 def carriage(t):
-    # Heavy inboard bearing, asymmetrical saddle and a separate glass sensor
-    # pack on the short side. The right-side beam housing pivots between cheeks.
     t.disc((0,.46,0),6.12,1.11,DARK,n=24)
     t.box((.26,1.51,-1.45),(13.32,1.82,10.47),ARMOR,.19,slope=1.04)
     for s in (-1,1):
-        x = 1.61+s*4.42
-        t.box((x,3.91,-.7),(2.59,5.8,8.76),NAVY,.12,slope=.79,lean=-.87)
-        t.disc((x+s*1.18,5.47,0),2.31,.88,DARK,'x',16)
-        t.disc((x+s*1.7,5.47,0),1.84,.47,GRAY,'x',16)
-        t.disc((x+s*1.97,5.47,0),1.23,.26,ARMOR,'x',12)
-        for i in range(6):
-            a=i*tau/6
-            t.disc((x+s*2,5.47+1.52*cos(a),1.52*sin(a)),.16,.13,STEEL,'x',6,bevel=0)
-    t.box((5.71,4.74,-5.72),(3.46,6.12,6.65),TEAM,.16,slope=.87,lean=.86)
-    t.vents(5.85,7.86,-5.04,2.34,3.71,5)
+        x=1.61+s*4.42
+        shell(t,[(x,3.94,-7.9,1.56,2.64,1.05),(x,4.49,-1.71,1.6,3.47,1.16),
+                 (x,4.21,1.54,1.39,3.04,.86),(x,2.36,5.67,1.04,1.13,.67)],NAVY)
+        for dx,r,w,c in [(1.18,2.57,.89,DARK),(1.7,2.26,.47,GRAY),
+                         (1.99,1.67,.34,ARMOR),(2.21,.81,.26,STEEL)]:
+            t.disc((x+s*dx,5.47,0),r,w,c,'x',18)
+        for i in range(8):
+            a=i*tau/8
+            t.disc((x+s*2,5.47+1.93*cos(a),1.93*sin(a)),.16,.13,STEEL,'x',6,bevel=0)
     t.tube([(6.52,3.39,2.12),(7.89,2.21,.56),(8.69,2.54,-4.47),
             (7.91,4.71,-6.49),(6.98,5.11,-6.83)],.35,BLACK,8)
-    # Armored top shoulder, painted identification bars and offset whip aerial.
-    t.box((-6.01,4.27,-1.56),(5.78,5.63,12.38),ARMOR,.16,slope=.94,lean=-.58)
-    t.box((-6.08,6.74,-1.32),(5.51,2.31,12.45),TEAM,.13,slope=.87,lean=-1.44)
-    t.box((-6.12,5.24,4.39),(5.13,3.23,1.71),DARK,.16,lean=-.67)
-    t.box((-6.12,5.31,5.05),(4.41,1.66,.56),BLACK,.12)
-    t.box((-6.48,5.36,5.36),(2.91,.84,.12),GLOW,0)
-    t.box((-4.5,5.36,5.36),(.44,.79,.13),STEEL,0)
-    t.serial(-6,7.98,-.36,'07',.41)
-    t.disc((-7.16,8.37,-6.06),.69,1.55,DARK,n=10)
-    t.strut((-7.16,8.74,-6.06),(-7.6,12.57,-8.47),.18,ARMOR,end=.49,n=7,brace=True)
-    t.box((-8.86,4.49,-2.44),(.51,3.06,6.77),GRAY,.15)
-    for i in range(5):
-        t.box((-9.13,4.51,-4.67+1.11*i),(.23,1.79,.56),DARK,0,(.3,0,0))
-
+    # The independent sight projects beyond the left bearing, leaving air
+    # between its forward lens and the main moving beam assembly.
+    shell(t,[(-6.16,5.84,-10.81,2.06,2.59,1.21),(-6.61,5.61,-6.22,2.94,3.12,1.47),
+             (-6.73,5.26,2.75,2.58,2.61,1.22),(-6.31,4.36,9.81,1.81,1.47,.96)],TEAM)
+    with frame(t,(-6.66,8.38,-1.68),(.1,0,0)):
+        t.box((0,0,0),(4.37,.58,9.12),GRAY,.14)
+        t.serial(0,.34,0,'07',.39)
+    t.disc((-6.31,4.36,9.73),1.52,1.66,BLACK,'z',18)
+    t.disc((-6.31,4.36,10.63),1.13,.27,GLOW,'z',18)
+    t.strut((-7.16,7.04,-7.06),(-7.6,12.57,-8.47),.18,ARMOR,end=.49,n=7,brace=True)
+    t.disc((-7.16,8.54,-7.4),.54,1.32,GRAY,n=10)
+    for i in range(6):
+        t.box((-9.26,5.6,-6.87+1.32*i),(.61,3.14,.49),ARMOR,.09,(.27,0,0))
 
 def optics(p):
     # A long, low beam projector reads as one narrow stepped profile overhead.
@@ -245,6 +235,11 @@ def optics(p):
         p.box((s*1.21,.35,19.73),(.37,.55,16.23),STEEL,.08)
     for z,length in [(13.4,2.64),(17.36,.89),(24.85,.89),(27.83,2.13)]:
         p.box((0,0,z),(3.18,3.71,length),ARMOR,.18)
+    for s in (-1,1):
+        shell(p,[(1.95*s,.17,11.91,.84,1.89,.65),(2.02*s,.23,16.56,.71,1.77,.55),
+                 (1.87*s,.24,22.56,.48,1.11,.33),(1.46*s,.14,27.97,.41,.77,.23)],WHITE)
+        p.tube([(1.27*s,-1.47,10.36),(1.32*s,-2.42,14.56),
+                (1.26*s,-2.89,20.11),(1.31*s,-1.16,27.9)],.19,BLACK,8)
     p.box((0,0,30.1),(3.67,3.32,4.89),GRAY,.15,slope=.86,lean=-.51)
     for s in (-1,1):
         p.box((s*1.76,.06,29.32),(.31,1.71,2.47),DARK,.11)

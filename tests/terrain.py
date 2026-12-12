@@ -1,4 +1,4 @@
-"""Inspect the actual height grids in the two published Spring maps."""
+"""Inspect the actual height grids in the published Spring maps."""
 from pathlib import Path
 from struct import unpack_from
 from collections import deque
@@ -10,9 +10,9 @@ import numpy as np
 MAPS = Path(__file__).resolve().parents[1] / 'maps'
 
 
-def sites():
+def sites(width):
     """Exercise the exact anchors used by the synced simulation."""
-    probe = """
+    probe = "Game={mapSizeX=%d,mapSizeZ=%d}\n" % (width, width) + """
         local cfg = dofile('games/CalderaCommand.sdd/config.lua')
         for side=0,1 do print(unpack(cfg.bases[side])) end
         for _,node in ipairs(cfg.nodes) do print(unpack(node)) end
@@ -42,11 +42,13 @@ def reachable(h, start, step):
 
 class Terrain(unittest.TestCase):
     def test_access(self):
-        anchors = sites()
-        self.assertEqual(len(anchors), 2 + 5 + 22)
-        self.assertEqual(anchors[:2], [(960, 3072), (5184, 3072)])
-        for name in ('Caldera', 'NeedlePass'):
+        for name, scale in [('Caldera', 1), ('NeedlePass', 1),
+                            ('CopperDivide', 2), ('RimeShelf', 2)]:
             with self.subTest(name=name):
+                anchors = sites(6144*scale)
+                self.assertEqual(len(anchors), 2 + 5 + 22)
+                self.assertEqual(anchors[:2], [(960*scale, 3072*scale),
+                                               (5184*scale, 3072*scale)])
                 folder = MAPS / (name + '.sdd')
                 info = (folder / 'mapinfo.lua').read_text()
                 self.assertRegex(info, r'notDeformable\s*=\s*false')
@@ -54,7 +56,7 @@ class Terrain(unittest.TestCase):
                 data = path.read_bytes()
                 self.assertEqual(data[:15], b'spring map file')
                 nx, nz, step = unpack_from('<3i', data, 24)
-                self.assertEqual((nx, nz, step), (768, 768, 8))
+                self.assertEqual((nx, nz, step), (768*scale, 768*scale, 8))
                 low, high, offset = unpack_from('<2fi', data, 44)
                 h = np.frombuffer(data, '<u2', (nx+1)*(nz+1), offset).reshape(nz+1, nx+1)
                 h = low + h.astype(float) * ((high-low)/65535)
@@ -73,13 +75,27 @@ class Terrain(unittest.TestCase):
                 # height checks, but leaves black squares in the game.
                 tiles = unpack_from('<I', data, 60)[0]
                 expected = (nx//4) * (nz//4)
-                self.assertEqual(unpack_from('<3I', data, tiles), (1, expected, expected))
+                files, count, entries = unpack_from('<3I', data, tiles)
+                self.assertEqual((files, entries), (1, count))
+                if scale == 2:
+                    # Large maps reuse low-contrast tiles to keep downloads small.
+                    self.assertLess(count, expected)
+                    self.assertTrue(np.allclose(h, h[::-1, ::-1], atol=.01))
+                    for x, z in anchors[:2]:
+                        i, j = x//step, z//step
+                        self.assertLess(np.ptp(h[j-87:j+88, i-87:i+88]), 1)
+                else:
+                    self.assertEqual(count, expected)
                 end = data.index(b'\0', tiles + 12)
                 self.assertEqual(data[tiles+12:end].decode(), path.with_suffix('.smt').name)
                 index = np.frombuffer(data, '<u4', expected, end + 1)
-                self.assertTrue(np.array_equal(index, np.arange(expected)))
+                used = np.unique(index) if scale == 2 else index
+                self.assertTrue(np.array_equal(used, np.arange(count)))
                 atlas = path.with_suffix('.smt')
-                self.assertEqual(atlas.stat().st_size, 32 + expected * 680)
+                with atlas.open('rb') as f:
+                    header = unpack_from('<16s4i', f.read(32))
+                self.assertEqual(header, (b'spring tilefile\0', 1, count, 32, 1))
+                self.assertEqual(atlas.stat().st_size, 32 + count * 680)
 
 
 if __name__ == '__main__':

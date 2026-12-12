@@ -22,6 +22,8 @@ if not exist "%engine%\caldera.cfg" copy settings.cfg "%engine%\caldera.cfg" >nu
 xcopy "games\CalderaCommand.sdd" "%engine%\games\CalderaCommand.sdd" /E /I /D /Y /Q || goto failed
 xcopy "maps\Caldera.sdd" "%engine%\maps\Caldera.sdd" /E /I /D /Y /Q || goto failed
 xcopy "maps\NeedlePass.sdd" "%engine%\maps\NeedlePass.sdd" /E /I /D /Y /Q || goto failed
+xcopy "maps\CopperDivide.sdd" "%engine%\maps\CopperDivide.sdd" /E /I /D /Y /Q || goto failed
+xcopy "maps\RimeShelf.sdd" "%engine%\maps\RimeShelf.sdd" /E /I /D /Y /Q || goto failed
 set "script=%CD%\games\CalderaCommand.sdd\LuaUI\skirmish.txt"
 cd "%engine%"
 spring.exe --isolation --only-local --config "%CD%\caldera.cfg" "%script%" || goto failed

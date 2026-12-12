@@ -44,6 +44,7 @@ class Geometry(unittest.TestCase):
             'wisp': ('fan1', 'fan2', 'pod1', 'pod2'),
             'mender': ('gyro', 'arm1', 'arm2'),
             'aegis': ('halo', *(f'wheel{i}' for i in range(1, 7))),
+            'tempest': tuple(f'wheel{i}' for i in range(1, 7)),
             'needle': tuple(f'wheel{i}' for i in range(1, 5)),
             'arc': ('coil',),
         }
@@ -56,6 +57,14 @@ class Geometry(unittest.TestCase):
                 for i in range(1, legs.get(model, 0) + 1):
                     self.assertEqual(pieces[f'shin{i}'][0], f'thigh{i}')
                     self.assertEqual(pieces[f'foot{i}'][0], f'shin{i}')
+                if model == 'tempest':
+                    wheels = [pieces[f'wheel{i}'] for i in range(1, 7)]
+                    for parent, (x, y, z), verts, _ in wheels:
+                        self.assertEqual(parent, 'root')
+                        self.assertEqual(abs(x), 23)
+                        self.assertAlmostEqual(y, 9.7, places=4)
+                        self.assertLess(abs(y + verts[:, 1].min()), .12)
+                    self.assertEqual(len({p[1][2] for p in wheels}), 3)
                 for name in extras.get(model, ()):
                     self.assertIn(name, pieces)
                 self.assertTrue((MODELS.parent / 'ui' / f'{model}.png').is_file())

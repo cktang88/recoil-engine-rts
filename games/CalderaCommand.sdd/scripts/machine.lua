@@ -158,9 +158,10 @@ local function roll()
   while true do
     local vx,_,vz=Spring.GetUnitVelocity(unitID)
     local speed=math.sqrt(vx*vx+vz*vz)*30
-    for i=1,(kind=="aegis" and 6 or 4) do
-      local radius=kind=="aegis" and 9 or i<=2 and 5.6 or 6.4
-      Spin(piece("wheel"..i),x_axis,speed/radius,40)
+    local dx,_,dz=Spring.GetUnitDirection(unitID)
+    for i=1,((kind=="aegis" or kind=="tempest") and 6 or 4) do
+      local radius=kind=="tempest" and 9.7 or kind=="aegis" and 9 or i<=2 and 5.6 or 6.4
+      Spin(piece("wheel"..i),x_axis,(vx*dx+vz*dz<0 and -speed or speed)/radius,40)
     end
     Sleep(walking and 100 or 220)
   end
@@ -197,7 +198,7 @@ function script.Create()
     Spin(piece("halo"),y_axis,.82)
     StartThread(roll)
   elseif kind=="arc" then Spin(piece("coil"),y_axis,1.8)
-  elseif kind=="needle" then StartThread(roll)
+  elseif kind=="needle" or kind=="tempest" then StartThread(roll)
   elseif n==2 then StartThread(biped)
   elseif n>2 then StartThread(stride)
   end

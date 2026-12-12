@@ -14,18 +14,18 @@ from PIL import Image, ImageDraw
 ROOT = Path('games/CalderaCommand.sdd')
 # Strip atlas for S3O. Each row here defines sRGB, team tint, emission, metal, roughness.
 PALETTE = [
-    (155,150,129,0,0,64,166),    # sand enamel
-    (112,114,104,0,0,126,149),   # field gray
-    (68,72,71,0,0,172,137),      # armor
-    (30,34,36,0,0,159,152),      # chassis
-    (13,18,24,0,0,0,226),        # rubber
-    (166,165,157,0,0,228,81),    # brushed metal
-    (83,84,76,151,0,83,149),     # paint
-    (37,64,70,0,56,137,60),      # smoked optical glass
-    (203,134,37,0,4,49,143),     # safety
-    (220,63,19,0,173,35,88),     # flare
-    (235,232,201,0,211,0,51),  # white light
-    (67,70,68,38,0,149,145),   # navy
+    (170,165,146,0,0,8,137),    # sand enamel
+    (121,125,123,0,0,18,149),   # weathered field gray
+    (83,88,92,0,0,177,121),     # graphite alloy
+    (39,45,49,0,0,196,143),     # blackened steel
+    (16,20,24,0,0,0,215),       # rubber
+    (189,188,181,0,0,248,78),   # brushed metal
+    (73,87,93,162,0,9,123),     # team enamel
+    (21,46,56,0,81,22,51),      # smoked optical glass
+    (221,143,36,0,4,13,125),    # safety
+    (220,63,19,0,173,35,88),    # flare
+    (235,232,201,0,211,0,51),   # white light
+    (71,77,79,39,0,111,134),    # navy
     (40,63,59,0,0,0,250),       # spruce
     (68,93,74,0,0,0,233),
     (112,106,89,0,0,0,208),     # bark
@@ -79,26 +79,40 @@ def atlas():
     grime=noise(11)
     uv=(np.arange(size)-size*.5)/(size*.3)
     edge=np.tile(np.maximum(abs(uv[:,None]),abs(uv[None,:])),(1,16))
-    edge=np.clip((edge-.62)*2.65,0,1)
+    # Separate abrasion at exposed lips from dirt collected in the join.
+    edge=np.clip((edge-.78)*4.8,0,1)
+    rim=np.exp(-((edge-.75)/.15)**2)
+    joint=np.clip((edge-.85)*7,0,1)
     scratch=Image.new('L',(size*16,size))
     draw=ImageDraw.Draw(scratch)
-    for x,y in rng.uniform(0,1,(4100,2)):
-        dx,dy=rng.standard_normal(2)*16
+    for x,y in rng.uniform(0,1,(560,2)):
+        dx,dy=rng.standard_normal(2)*11
         x*=16*size
         y*=size
-        draw.line((x,y,x+dx,y+dy),int(rng.integers(70,255)))
-    wear=(grain+fleck+grime*.4+edge*2.7 > 4.24).astype('f')+np.asarray(scratch)/255
-    weather=grain*4+fleck*4+grime*6-33*edge**2
-    # Preserve luminous seams and scenery. Scratches expose the gray substrate.
-    for i in (0,1,2,3,5,6,8,11):
+        for _ in range(rng.integers(1,4)):
+            length=rng.uniform(.3,1.)
+            draw.line((x,y,x+dx*length,y+dy*length),int(rng.integers(45,205)))
+            x+=rng.normal()
+            y+=rng.normal()
+    wear=grain*.46+fleck*.67+grime*.45+2.44*edge+rim*.41
+    wear=np.clip((wear-2.68)*2.4,0,1)+np.asarray(scratch)/255
+    weather=grain*2+fleck*2+grime*3-17*edge**2-26*joint+12*rim
+    # Parallel polish lines on the steel follow each part's local UVs.
+    brush=rng.standard_normal((size,1)).astype('f')
+    for i in (WHITE,GRAY,ARMOR,DARK,STEEL,TEAM,GOLD,NAVY):
         region=np.s_[:,i*size:(i+1)*size]
         mat=data[region]
         mat[:,:,:3]+=weather[region][:,:,None]
-        grit=np.clip(wear[region],0,1)
-        mat[:,:,:3]+=(130-mat[:,:,:3])*grit[:,:,None]
-        mat[:,:,3]*=(1-grit*.9)*(1-.37*edge[region])
-        mat[:,:,5]+=(231-mat[:,:,5])*grit
-        mat[:,:,6]+=(grain[region]+fleck[region])*10+edge[region]*26-47*grit
+        grit=np.clip(wear[region],0,1)*(1-joint[region]*.65)
+        if i==STEEL:
+            mat[:,:,:3]+=brush[:,:,None]*6
+            mat[:,:,6]+=brush*14
+        else:
+            mat[:,:,:3]+=(156-mat[:,:,:3])*grit[:,:,None]
+            mat[:,:,3]*=(1-grit*.9)*(1-.47*edge[region])
+            mat[:,:,5]+=(238-mat[:,:,5])*grit
+        mat[:,:,6]+=(grain[region]*4+fleck[region]*8+grime[region]*7+
+                     joint[region]*38-rim[region]*28-grit*37)
     data = np.uint8(np.clip(data,0,255))
     Image.fromarray(data[:,:,:4]).save(ROOT/'unittextures/hull.png')
     Image.fromarray(data[:,:,4:]).convert('RGBA').save(ROOT/'unittextures/finish.png')
@@ -251,6 +265,13 @@ class Piece:
         if (triangles<0).any() or (triangles>=len(verts)).any():
             raise ValueError(f'Invalid vertex index on {self.name}')
         positions.append(verts[:,:3]+pos)
+        if hasattr(self,'access'):
+            # S3O has only one UV set. Keep twelve fractional bits for V
+            # and store accessibility in the next seven. Native fallback
+            # UVs move by at most a sixteenth of a texel in the atlas.
+            verts=verts.copy()
+            verts[:,7]=(np.floor(verts[:,7]*4096)+
+                        (np.rint(self.access*127)+.5)/128)/4096
         vertex = append(verts.tobytes())
         indices = append(triangles.tobytes())
         table = append(np.array(children,dtype='<i4').tobytes())
@@ -268,6 +289,11 @@ class Piece:
             else:
                 from lod import build_lods
             counts = build_lods(self)
+            if __package__:
+                from .surface import bake_ambient
+            else:
+                from surface import bake_ambient
+            bake_ambient(self)
         data = bytearray(52) + b'hull.png\0finish.png\0'
         positions=[]
         root = self.write(data,np.zeros(3),positions)

@@ -1,7 +1,7 @@
 [GAME]
 {
   GameType=Caldera Command 1.0;
-  MapName=Needle Pass;
+  MapName=Copper Divide;
   MyPlayerName=Marshal;
   IsHost=1;
   HostIP=127.0.0.1;

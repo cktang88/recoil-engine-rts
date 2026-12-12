@@ -26,7 +26,7 @@ elif [[ ! -x "$engine/spring" || ! -x "$engine/spring-headless" ]]; then
     "$extractor" x -y "$archive" "-o$engine"
 fi
 cd "$engine"
-for folder in games/CalderaCommand.sdd maps/Caldera.sdd maps/NeedlePass.sdd; do
+for folder in games/CalderaCommand.sdd maps/Caldera.sdd maps/NeedlePass.sdd maps/CopperDivide.sdd maps/RimeShelf.sdd; do
     if [[ ! -e "$folder" || -L "$folder" ]]; then
         ln -sfn "$root/$folder" "$folder"
     fi
@@ -43,24 +43,36 @@ binary=spring
 script="$root/games/CalderaCommand.sdd/LuaUI/skirmish.txt"
 if [[ ${1:-} == --check ]]; then
     seed_config render-check.cfg
-    sed 's/autotest=0/autotest=0; rendercheck=1/' "$script" >render-check.txt
+    sed 's/MapName=[^;]*/MapName=Needle Pass/;s/autotest=0/autotest=0; rendercheck=1/' "$script" >render-check.txt
     exec /bin/bash "$root/tools/check-render.sh"
 fi
-if [[ ${1:-} == --test ]]; then
-    formation=${2:-armada}
+if [[ ${1:-} == --test || ${1:-} == --map ]]; then
+    if [[ $1 == --map ]]; then
+        map=${2:-copper}
+        formation=armada
+    else
+        map=${3:-needle}
+        formation=${2:-armada}
+    fi
     case "$formation" in
-        patrol|armada|legion) ;;
-        *) echo "Use --test patrol, armada or legion" >&2; exit 1 ;;
+        patrol|armada|legion|corps|army) ;;
+        *) echo "Use --test patrol, armada, legion, corps or army" >&2; exit 1 ;;
     esac
-    map=${3:-needle}
     case "$map" in
         needle) battlefield="Needle Pass" ;;
         caldera) battlefield=Caldera ;;
-        *) echo "Use needle or caldera" >&2; exit 1 ;;
+        copper) battlefield="Copper Divide" ;;
+        rime) battlefield="Rime Shelf" ;;
+        *) echo "Use needle, caldera, copper or rime" >&2; exit 1 ;;
     esac
-    binary=spring-headless
-    script="$engine/test.txt"
-    sed "s/MapName=Needle Pass/MapName=$battlefield/;s/autotest=0/autotest=1; formation=$formation/;s/HostPort=0/HostPort=0; MaxSpeed=100; MinSpeed=30/" "$root/games/CalderaCommand.sdd/LuaUI/skirmish.txt" > "$script"
+    if [[ $1 == --map ]]; then
+        sed "s/MapName=[^;]*/MapName=$battlefield/" "$script" >field.txt
+        script="$engine/field.txt"
+    else
+        binary=spring-headless
+        script="$engine/test.txt"
+        sed "s/MapName=[^;]*/MapName=$battlefield/;s/autotest=0/autotest=1; formation=$formation/;s/HostPort=0/HostPort=0; MaxSpeed=100; MinSpeed=30/" "$root/games/CalderaCommand.sdd/LuaUI/skirmish.txt" > "$script"
+    fi
 fi
 config="$engine/caldera.cfg"
 if [[ $binary == spring-headless ]]; then

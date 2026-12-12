@@ -5,6 +5,23 @@ local roster=VFS.Include("config.lua").roster
 local M={}
 local sqrt,cos,sin=math.sqrt,math.cos,math.sin
 
+-- Large orders can send hundreds of hulls at one cliff together. Bound
+-- additional terrain probes per simulation frame, independently per army.
+-- Recoil still gets every move order and handles ordinary pathfinding.
+local budgetFrame,turns,flanks
+local function budget(u,turn)
+    local f=S.GetGameFrame()
+    if f~=budgetFrame then
+        budgetFrame=f
+        turns={[0]=24,[1]=24}
+        flanks={[0]=12,[1]=12}
+    end
+    local left=turn and turns or flanks
+    if left[u.team]<=0 then return false end
+    left[u.team]=left[u.team]-1
+    return true
+end
+
 local function clear(def,x,z,objects)
     return x>=32 and z>=32 and x<Game.mapSizeX-32 and z<Game.mapSizeZ-32
         and S.TestMoveOrder(def,x,S.GetGroundHeight(x,z),z,0,0,0,true,objects,false)
@@ -48,12 +65,17 @@ local function corner(u,def,x,z,gx,gz)
 end
 
 function M.move(u,cmd,p,retries)
+    -- An existing route can wait for the next check. New orders always
+    -- reach Recoil immediately, even if no extra probes are available.
+    if retries and not budget(u,true) then return end
     u.route=nil
     if u.name~="arc" and S.TestMoveOrder then
         local x,_,z=S.GetUnitPosition(u.id)
         local def=S.GetUnitDefID(u.id)
         local a,b
-        if roster[u.name].radius>=40 or retries then a,b=corner(u,def,x,z,p[1],p[3]) end
+        if retries or roster[u.name].radius>=40 and budget(u,true) then
+            a,b=corner(u,def,x,z,p[1],p[3])
+        end
         u.route={cmd=cmd,p=p,x=x,z=z,since=S.GetGameFrame(),retries=retries or 0}
         if a then
             S.GiveOrderToUnit(u.id,cmd,a,0)
@@ -90,6 +112,7 @@ end
 -- Test the weapon's trajectory from candidate origins, including ballistic
 -- arcs. A path ending at the base of an inaccessible cliff is a partial path.
 function M.position(u,target,x,z,range,backstep)
+    if not backstep and not budget(u,false) then return nil,true end
     local tx,_,tz,_,ty=S.GetUnitPosition(target,true)
     local _,base=S.GetUnitPosition(u.id)
     local _,wy=S.GetUnitWeaponVectors(u.id,1)
@@ -98,38 +121,46 @@ function M.position(u,target,x,z,range,backstep)
     local dir=math.atan2(z-tz,x-tx)
     local side=u.slot%2==0 and 1 or -1
     local choices={}
-    local function consider(a,b)
-        local travel=(a-x)^2+(b-z)^2
-        if travel<42^2 or not clear(def,a,b,true) then return end
+    local function usable(a,b)
+        if not clear(def,a,b,true) then return end
         local y=S.GetGroundHeight(a,b)
-        if (a-tx)^2+(b-tz)^2+(y+height-ty)^2>(range*.96)^2
-            or not S.GetUnitWeaponHaveFreeLineOfFire(u.id,1,a,y+height,b,target) then return end
-        choices[#choices+1]={a,y,b,cost=travel,index=#choices+1}
+        if (a-tx)^2+(b-tz)^2+(y+height-ty)^2<=(range*.96)^2
+            and S.GetUnitWeaponHaveFreeLineOfFire(u.id,1,a,y+height,b,target) then return y end
     end
     if backstep then
         for _,angle in ipairs({0,35,-35,65,-65}) do
             local h=dir+math.rad(angle*side)
             local a,b=x+cos(h)*backstep,z+sin(h)*backstep
-            if segment(def,x,z,a,b) then
-                consider(a,b)
-                if choices[1] then break end
+            if backstep>=42 and segment(def,x,z,a,b) then
+                local y=usable(a,b)
+                if y then return {a,y,b} end
             end
         end
-    else
-        for _,angle in ipairs({0,30,-30,60,-60,90,-90,120,-120,150,-150,180}) do
-            local h=dir+math.rad(angle*side)
-            for _,fraction in ipairs({.81,.56,.34,.92}) do
-                consider(tx+cos(h)*range*fraction,tz+sin(h)*range*fraction)
+        return
+    end
+    -- Rank cheap distance estimates first. Stop testing trajectories as
+    -- soon as the nearest valid candidate is also reachable.
+    for _,angle in ipairs({0,30,-30,60,-60,90,-90,120,-120,150,-150,180}) do
+        local h=dir+math.rad(angle*side)
+        local dx,dz=cos(h)*range,sin(h)*range
+        for _,fraction in ipairs({.81,.56,.34,.92}) do
+            local a,b=tx+dx*fraction,tz+dz*fraction
+            local travel=(a-x)^2+(b-z)^2
+            if travel>=42^2 then
+                choices[#choices+1]={a,b,cost=travel,index=#choices+1}
             end
         end
     end
     table.sort(choices,function(a,b)
         return a.cost<b.cost or a.cost==b.cost and a.index<b.index
     end)
-    for i=1,math.min(5,#choices) do
-        local p=choices[i]
-        if backstep or reachable(def,x,z,p[1],p[3]) then
-            return {p[1],p[2],p[3]}
+    local tried=0
+    for _,p in ipairs(choices) do
+        local y=usable(p[1],p[2])
+        if y then
+            if reachable(def,x,z,p[1],p[2]) then return {p[1],y,p[2]} end
+            tried=tried+1
+            if tried>=5 then break end
         end
     end
 end

@@ -2,7 +2,7 @@
 -- unlaunched shots only. Each projectile takes over its own share at launch.
 local S=Spring
 local M={}
-local profiles={}
+local profiles,primaries={},{}
 local pending,airborne,totals={},{},{}
 local unitTarget=string.byte("u")
 
@@ -20,9 +20,14 @@ local function weapon(id)
 end
 
 local function primary(id)
-    local def=UnitDefs[S.GetUnitDefID(id)]
+    local defID=S.GetUnitDefID(id)
+    if primaries[defID] then return primaries[defID] end
+    local def=UnitDefs[defID]
     local w=def and def.weapons[1]
-    if w then return weapon(w.weaponDef) end
+    if w then
+        primaries[defID]=weapon(w.weaponDef)
+        return primaries[defID]
+    end
 end
 
 function M.profile(id)
@@ -38,17 +43,18 @@ end
 local function release(records,key)
     local r=records[key]
     if not r then return end
-    local sum=totals[r.target]
+    records[key]=nil
+    local sum=r.sum
+    if sum~=totals[r.target] then return end
     sum[r.channel]=sum[r.channel]-r.damage
     if sum[1]==0 and sum[2]==0 then totals[r.target]=nil end
-    records[key]=nil
 end
 
 local function add(records,key,target,p,damage,expires)
     local sum=totals[target] or {0,0}
     sum[p.channel]=sum[p.channel]+damage
     totals[target]=sum
-    records[key]={target=target,damage=damage,channel=p.channel,expires=expires}
+    records[key]={target=target,sum=sum,damage=damage,channel=p.channel,expires=expires}
 end
 
 -- Exclude our own provisional order when reconsidering it. Our shots
@@ -58,7 +64,7 @@ function M.incoming(target,shooter)
     if not sum then return 0,0 end
     local hp,emp=sum[1],sum[2]
     local own=pending[shooter]
-    if own and own.target==target then
+    if own and own.sum==sum then
         if own.channel==1 then hp=hp-own.damage else emp=emp-own.damage end
     end
     return hp,emp
@@ -112,14 +118,10 @@ end
 
 function M.dead(id)
     M.cancel(id)
-    if not totals[id] then return end
-    -- Remove both kinds of reservation before a new unit reuses the ID.
-    for owner,r in pairs(pending) do
-        if r.target==id then M.cancel(owner) end
-    end
-    for pid,r in pairs(airborne) do
-        if r.target==id then M.destroyed(pid) end
-    end
+    -- Invalidate all reservations in constant time. Old records keep the
+    -- original aggregate until impact or expiry. Reused target IDs get a
+    -- fresh aggregate, so no stale shot can subtract from a new unit.
+    totals[id]=nil
 end
 
 function M.tick(frame)

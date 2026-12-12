@@ -28,7 +28,7 @@ for _ in {1..60}; do
 done
 [[ -s "$result/display" ]] || { cat "$result/xserver.log"; exit 1; }
 export DISPLAY=":$(cat "$result/display")" ALSOFT_DRIVERS=null XDG_CACHE_HOME="$PWD/.runtime/cache"
-./play.sh >"$log" 2>&1 &
+./play.sh --map needle >"$log" 2>&1 &
 game=$!
 bad='Error:|Fatal:|stack traceback|native shading fallback|terrain light fallback|bloom disabled|screen effects (disabled|unavailable)'
 wait_for_graphics() {

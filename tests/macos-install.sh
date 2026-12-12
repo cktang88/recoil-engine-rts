@@ -56,7 +56,7 @@ engine=.runtime/macos-2026.09.03-test1
 for bin in spring spring-headless mesa/lib/libEGL.1.dylib mesa/lib/libvulkan_kosmickrisp.dylib; do
     file "$engine/$bin" | grep -q 'Mach-O.*arm64'
 done
-for file in games/CalderaCommand.sdd/modinfo.lua maps/{Caldera,NeedlePass}.sdd/mapinfo.lua; do
+for file in games/CalderaCommand.sdd/modinfo.lua maps/{Caldera,NeedlePass,CopperDivide,RimeShelf}.sdd/mapinfo.lua; do
     test -f "$engine/$file"
 done
 grep -qx 'MacRenderScale = 1' "$engine/caldera.cfg"

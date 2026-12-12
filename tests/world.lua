@@ -11,7 +11,11 @@ CMD={MOVE=1,FIGHT=2,STOP=3,ATTACK=4,GUARD=5,MOVE_STATE=6,FIRE_STATE=7}
 local cfg=VFS.Include("config.lua")
 function lowerkeys(t) return t end
 local defs=VFS.Include("units/fleet.lua")
+UnitDefs={}
+for name,def in pairs(defs) do UnitDefs[name]={name=name,canFly=def.canFly} end
 Spring={
+    GetUnitDefID=function(id) return units[id].name end,
+    GetUnitRulesParam=function(id,k) return units[id][k] end,
     GetModOptions=function() return {} end,
     GetPlayerInfo=function(p) return "tester",true,false,p end,
     GetGaiaTeamID=function() return 2 end,

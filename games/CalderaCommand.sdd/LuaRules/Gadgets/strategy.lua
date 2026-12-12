@@ -6,6 +6,9 @@ end
 if not gadgetHandler:IsSyncedCode() then return false end
 
 local cfg = VFS.Include("config.lua")
+local F=VFS.Include("LuaRules/frontier.lua")
+local relayPads,relayLimit=cfg.pads,cfg.limit
+local frontier,revision=false,0
 local works = VFS.Include("LuaRules/earthworks.lua")
 local formations=VFS.Include("LuaRules/formation.lua")
 local tactics=VFS.Include("LuaRules/tactics.lua")
@@ -76,6 +79,17 @@ local function reportLine(line,prefix)
     publish(prefix.."rz",line.rally and line.rally[2] or 0)
 end
 
+local function publishSites()
+    revision=revision+1
+    publish("layoutVersion",revision)
+    publish("siteCount",#cfg.pads)
+    for i,p in ipairs(cfg.pads) do
+        publish("siteX"..i,p.x)
+        publish("siteZ"..i,p.z)
+        publish("siteKind"..i,p.kind)
+    end
+end
+
 local function report()
     publish("seconds",seconds)
     local jobs=works.jobs()
@@ -104,18 +118,27 @@ local function report()
         if mode~=u.mode then mode=-1 break end
     end
     publish("doctrine",mode)
+    publish("assist",t.assist and 1 or 0)
+    publish("survey",t.project or 0)
     publish("priority",t.priority)
+    local requests={}
+    for k,id in ipairs(t.surveys) do requests[id]=k end
+    publish("surveyCount",#t.surveys)
     reportLine(t,"")
     for i,pad in ipairs(cfg.pads) do
         local site=t.sites[i] or teams[1].sites[i]
         publish("pad"..i,site and site.id or -1)
+        if frontier and pad.kind=="extractor" then publish("claim"..i,requests[i] or 0) end
         if t.sites[i] and pad.kind=="factory" then reportLine(site,"line"..i.."_") end
     end
 end
 
 local function reset()
     volleys.reset()
-    training=false
+    training,frontier=false,false
+    cfg.limit,cfg.pads=relayLimit,relayPads
+    publish("frontier",0)
+    publishSites()
     publish("training",0)
     publish("trainingMoved",0)
     publish("trainingQueued",0)
@@ -124,7 +147,7 @@ local function reset()
     for side=0,1 do
         local base = cfg.bases[side]
         local t = {team=side, mode=1, auto=true, serial=0, cash=420, income=7,
-                   sites={},power=cfg.basePower,demand=0,rate=1,nextBuild=2,
+                   sites={},surveys={},power=cfg.basePower,demand=0,rate=1,nextBuild=2,
                    score=0, kills=0, army={}, queue={}, work=0, cycle=2, priority=0, plan=1}
         teams[side] = t
         Spring.SetGlobalLos(side,true)
@@ -148,8 +171,21 @@ local function reset()
     report()
 end
 
-local function deploy(level,formation)
-    if formation=="legion" then
+local function deploy(level,formation,mode)
+    frontier=mode=="frontier" or formation=="army" or formation=="corps"
+    if frontier then
+        cfg.limit,cfg.pads=cfg.frontierLimit,F.fields()
+        publish("frontier",1)
+        publishSites()
+        for side=0,1 do
+            local t=teams[side]
+            t.cash,t.income,t.assist=1150,24,side==1 or test
+            t.nextBuild=1
+            local size=formation=="army" and 500 or formation=="corps" and 120 or 12
+            F.deploy(t,size,recruit,cfg.pads)
+            F.priorities(t,cfg.pads,teams[1-side])
+        end
+    elseif formation=="legion" then
         -- Add two screen lines plus rear echelons on both sides.
         for side=0,1 do
             local t=teams[side]
@@ -190,6 +226,7 @@ local function deploy(level,formation)
     startFrame = Spring.GetGameFrame()
     publish("difficulty",difficulty)
     publish("started",1)
+    report()
     log("Deployed armies",#teams[0].army,#teams[1].army,"difficulty",level)
 end
 
@@ -222,7 +259,7 @@ function gadget:GameStart()
         Spring.SetUnitBlocking(id,false,false,false)
     end
     reset()
-    if test then deploy(2,Spring.GetModOptions().formation) end
+    if test then deploy(2,Spring.GetModOptions().formation,Spring.GetModOptions().battle) end
 end
 
 local function finish(side,reason)
@@ -329,7 +366,11 @@ local function relays()
         end
         local contested = counts[0]>0 and counts[1]>0
         local old = n.owner
-        if not contested then
+        if frontier then
+            -- Lettered fronts indicate the current balance of nearby forces.
+            -- They do not pay income, unlock buildings or award victory.
+            n.owner=counts[0]>counts[1] and 0 or counts[1]>counts[0] and 1 or -1
+        elseif not contested then
             local delta = math.max(-3,math.min(3,counts[0]-counts[1]))
             n.charge = math.min(100,math.max(-100,n.charge + 10*delta))
             if n.charge == 100 then n.owner = 0
@@ -348,9 +389,14 @@ end
 local function build(t,i)
     local pad=cfg.pads[i]
     if not pad or teams[0].sites[i] or teams[1].sites[i] then return false end
-    if pad.team~=t.team and not (pad.node and nodes[pad.node].owner==t.team) then return false end
+    if frontier then
+        local ok,reason=F.check(t.team,pad.kind,pad.x,pad.z,cfg.pads)
+        if not ok then return false,reason end
+    elseif pad.team~=t.team and not (pad.node and nodes[pad.node].owner==t.team) then
+        return false
+    end
     local spec=cfg.industry[pad.kind]
-    if t.cash<spec.cost then return false end
+    if t.cash<spec.cost then return false,"INSUFFICIENT ALLOY" end
     for _,id in ipairs(Spring.GetUnitsInCylinder(pad.x,pad.z,spec.radius+60)) do
         local u=soldiers[id]
         if u and u.name~="arc" then
@@ -364,8 +410,22 @@ local function build(t,i)
     t.sites[i]={id=id,index=i,kind=pad.kind,build=0,work=0,queue={},plan=t.plan,auto=not training,cycle=2}
     Spring.SetUnitHealth(id,spec.hp*.2)
     Spring.SetUnitRulesParam(id,"built",0,{public=true})
+    if frontier then F.survey(t,i,true) end
     log("Started",pad.kind,"team",t.team,"site",i)
     return true
+end
+
+local function place(t,kind,x,z)
+    if not frontier or (kind~="factory" and kind~="generator") or not x or not z then return false end
+    local i=F.slot(cfg.pads,function(index) return teams[0].sites[index] or teams[1].sites[index] end)
+    if not i then return false,"STRUCTURE LIMIT" end
+    x,z=F.snap(kind,x,z)
+    local previous=cfg.pads[i]
+    cfg.pads[i]={kind=kind,x=x,z=z,team=t.team}
+    local ok,reason=build(t,i)
+    if not ok then cfg.pads[i]=previous return false,reason end
+    publishSites()
+    return i
 end
 
 -- Both generation and consumption start when construction finishes. A shortfall
@@ -385,7 +445,7 @@ local function grid(t)
             end
             if site.build==spec.seconds and not Spring.GetUnitIsStunned(site.id) then
                 if spec.power<0 then power=power-spec.power else demand=demand+spec.power end
-                yield=yield+(spec.yield or 0)
+                yield=yield+(spec.yield or 0)*(frontier and 2 or 1)
             end
         end
     end
@@ -394,6 +454,53 @@ local function grid(t)
 end
 
 -- Count committed capacity as well as completed structures to avoid overbuilding.
+local function manage(t)
+    if seconds<t.nextBuild then return end
+    t.nextBuild=seconds+3
+    if t.project then
+        for k=#t.surveys,1,-1 do
+            local i=t.surveys[k]
+            if teams[1-t.team].sites[i] then F.survey(t,i,true) end
+        end
+        for _,i in ipairs(t.surveys) do
+            if build(t,i) then return end
+        end
+        if t.lastProject~=t.project then t.lastProject,t.since=t.project,seconds end
+        if #t.surveys>1 and seconds-t.since>=75 then
+            t.surveys[#t.surveys+1]=t.project
+            table.remove(t.surveys,1)
+            t.project=t.surveys[1]
+        end
+    end
+    if not t.assist then return end
+    local mines,plants,spare=0,0,cfg.basePower
+    local outpost,depth=nil,-1
+    for i,p in ipairs(cfg.pads) do
+        local site=t.sites[i]
+        if site then
+            spare=spare-cfg.industry[site.kind].power
+            if site.kind=="factory" then plants=plants+1 end
+            if site.kind=="extractor" then
+                mines=mines+1
+                local d=math.abs(p.x-cfg.bases[t.team][1])
+                if d>depth and site.build>=cfg.industry.extractor.seconds then outpost,depth=p,d end
+            end
+        end
+    end
+    local want=plants<math.min(12,math.ceil(mines/2)) and "factory" or "extractor"
+    if spare<cfg.industry[want].power then want="generator" end
+    if t.cash<cfg.industry[want].cost then return end
+    if want=="extractor" then
+        for _,candidate in ipairs(t.expansion) do
+            if build(t,candidate.index) then return end
+        end
+        if spare<3 or plants>=12 or t.cash<430 then return end
+        want="factory"
+    end
+    local x,z=F.findSite(t,want,cfg.pads,want=="factory" and plants>0 and outpost)
+    if x then place(t,want,x,z) end
+end
+
 local function expand(t)
     if seconds<t.nextBuild then return end
     local mines,factories,spare=0,0,cfg.basePower
@@ -437,7 +544,7 @@ local function produce(t,line,rate)
     local name=line.queue[1]
     if not name then return end
     local duration=cfg.roster[name].seconds
-    line.work=math.min(duration,line.work+.5*rate)
+    line.work=math.min(duration,line.work+.5*rate*(frontier and 2 or 1))
     if line.work<duration then return end
     -- An obstructed exit holds the paid unit at 100% until space is available.
     local pad=cfg.pads[line.index]
@@ -454,7 +561,10 @@ local function produce(t,line,rate)
             local r=cfg.roster[name].radius+(other and cfg.roster[other.name].radius or 95)
             if (ox-x)^2+(oz-z)^2<(r+4)^2 then clear=false break end
         end
-        if clear then
+        if clear and frontier and name~="arc" and Spring.TestMoveOrder then
+            clear=Spring.TestMoveOrder(F.def(name),x,Spring.GetGroundHeight(x,z),z,0,0,0,true,true,false)
+        end
+        if clear and x>48 and x<Game.mapSizeX-48 and z>48 and z<Game.mapSizeZ-48 then
             local u=recruit(t,name,x,z)
             if line.rally then
                 u.rally=line.rally
@@ -520,6 +630,7 @@ local function move(u,destination,p,x,z,retreat)
             (distance(x,z,p)<165 or Spring.GetUnitCommandCount(u.id)>0) then return end
     local a = u.slot*2.4
     local radius = (retreat or destination==0) and 200 or 56+(u.slot%3)*25
+    if frontier and destination>5 then radius=145+(u.slot%6)*37 end
     local target = ground(p[1]+math.cos(a)*radius,p[2]+math.sin(a)*radius)
     nav.move(u,retreat and CMD.MOVE or CMD.FIGHT,target)
     u.destination = destination
@@ -568,7 +679,15 @@ end
 -- avoids a formation oscillating when two squads pass one another.
 local function escort(t,u,x,z)
     local target,best
-    for _,v in ipairs(t.army) do
+    local nearby=t.army
+    if #t.army>64 then
+        nearby={}
+        for _,id in ipairs(Spring.GetUnitsInCylinder(x,z,670,t.team)) do
+            if soldiers[id] then nearby[#nearby+1]=soldiers[id] end
+        end
+        if #nearby<2 then nearby=t.army end
+    end
+    for _,v in ipairs(nearby) do
         if not support[v.name] and v.name~="arc" and not v.repair and v.mode~=doctrine.retreat then
             local a,_,b=Spring.GetUnitPosition(v.id)
             local score=math.sqrt((x-a)^2+(z-b)^2)-math.min(390,cfg.cost[v.name]*1.35)
@@ -613,12 +732,54 @@ local function strike(units,base)
     formations.pace(group,slots)
 end
 
+-- Secure assigns detachments to a small set of mines. A player survey
+-- overrides their choice until a construction crew reaches the deposit.
+local function frontierOrder(t,u,x,z)
+    local i
+    if u.mode==doctrine.defend then
+        if u.slot%4~=0 and #t.outposts>0 then
+            i=t.outposts[1+u.slot%#t.outposts]
+        end
+        if not i then return false end
+    elseif t.project and t.crew[u.id] then
+        i=t.project
+    elseif t.priority>0 and u.slot%3==0 then
+        return false
+    else
+        local count=math.min(#t.expansion,math.max(3,math.min(16,math.floor(#t.army/8))))
+        if count==0 then return false end
+        i=t.expansion[1+u.slot%count].index
+    end
+    local p=cfg.pads[i]
+    move(u,5+i,{p.x,p.z},x,z,false)
+    return true
+end
+
 local function guide(t)
     local frame=Spring.GetGameFrame()
     local load = {[0]=0}
     for i in ipairs(nodes) do load[i]=0 end
     local home,enemy = cfg.bases[t.team],teams[1-t.team]
     local threatened = #Spring.GetUnitsInCylinder(home[1],home[2],580,enemy.team)
+    if frontier then
+        t.outposts={}
+        for i,p in ipairs(cfg.pads) do
+            if t.sites[i] and p.kind~="generator" then t.outposts[#t.outposts+1]=i end
+        end
+        if t.project then
+            t.crew={}
+            local orderByDistance={}
+            local p=cfg.pads[t.project]
+            for _,v in ipairs(t.army) do
+                if v.mode==doctrine.capture and not v.repair and v.name~="arc" and not support[v.name] then
+                    local a,_,b=Spring.GetUnitPosition(v.id)
+                    orderByDistance[#orderByDistance+1]={id=v.id,d=(p.x-a)^2+(p.z-b)^2}
+                end
+            end
+            table.sort(orderByDistance,function(a,b) return a.d<b.d or a.d==b.d and a.id<b.id end)
+            for j=1,math.min(5,#orderByDistance) do t.crew[orderByDistance[j].id]=true end
+        end
+    end
     for _,u in ipairs(t.army) do
         local id = u.id
         local x,_,z = Spring.GetUnitPosition(id)
@@ -671,12 +832,14 @@ local function guide(t)
             end
         elseif u.mode==doctrine.capture or u.mode==doctrine.defend then
             local i = 0
-            if load[0]<threatened*2 or (u.mode==doctrine.defend and u.slot%4==0) then
+            if frontier and threatened==0 and frontierOrder(t,u,x,z) then
+                i=nil
+            elseif load[0]<threatened*2 or (u.mode==doctrine.defend and u.slot%4==0) then
                 load[0] = load[0]+1
             else
                 i = sector(t,u,x,z,load)
             end
-            move(u,i,cfg.nodes[i] or home,x,z,false)
+            if i then move(u,i,cfg.nodes[i] or home,x,z,false) end
         end
     end
 end
@@ -691,6 +854,7 @@ local function opponent()
     -- every time the two production lines complete a unit.
     local requiredLead = t.mode==doctrine.assault and 1 or 5
     local canPush = seconds>=({360,200,105})[difficulty] and #t.army>=#teams[0].army+requiredLead
+    if frontier and seconds>=({370,230,140})[difficulty] then canPush=true end
     local mode = canPush and doctrine.assault or doctrine.capture
     if mode~=t.mode then
         t.mode = mode
@@ -720,15 +884,18 @@ function gadget:GameFrame(frame)
     local held = relays()
     for s=0,training and 0 or 1 do
         local t = teams[s]
-        t.income = 7+grid(t)+2*held[s]+(s==1 and 2*(difficulty-2) or 0)
+        t.income = (frontier and 24 or 7+2*held[s])+grid(t)+(s==1 and 2*(difficulty-2) or 0)
         if elapsed%30==0 then
             t.cash = t.cash+t.income
-            if not training then
+            if not training and not frontier then
                 t.score = math.min(cfg.goal,t.score+math.max(0,held[s]-2))
                 if t.score>=cfg.goal then finish(s,1) return end
             end
         end
-        if s==1 or test then expand(t) end
+        if frontier then
+            if elapsed%150==15 then F.priorities(t,cfg.pads,teams[1-s]) end
+            manage(t)
+        elseif s==1 or test then expand(t) end
         industry(t)
     end
     guide(teams[0])
@@ -777,14 +944,14 @@ end
 
 function gadget:RecvLuaMsg(msg,player)
     local _,active,spectator,team = Spring.GetPlayerInfo(player)
-    if not active or spectator or team~=0 or not teams or #msg>1024 then return end
+    if not active or spectator or team~=0 or not teams or #msg>8192 then return end
     local args = {}
     for word in msg:gmatch("%S+") do args[#args+1] = word end
     local cmd, arg = args[1], args[2]
     if cmd=="tutorial" and not startFrame then
         tutorial()
     elseif cmd=="start" and not startFrame then
-        deploy(arg=="1" and 1 or arg=="3" and 3 or 2,args[3])
+        deploy(arg=="1" and 1 or arg=="3" and 3 or 2,args[3],args[4])
     elseif cmd=="restart" then
         startFrame = nil
         for s=0,1 do
@@ -808,9 +975,44 @@ function gadget:RecvLuaMsg(msg,player)
         earthSerial=earthSerial+1
         publish("earthResult",ok and arg:upper().."    /    WORK STARTED" or msg)
         publish("earthSerial",earthSerial)
-    elseif cmd=="build" then
-        local success=build(teams[0],tonumber(arg))
-        publish("buildSite",success and tonumber(arg) or 0)
+    elseif cmd=="survey" and frontier then
+        local t=teams[0]
+        if arg=="clear" then
+            t.surveys,t.project={},nil
+        else
+            for j=2,#args do
+                local i=tonumber(args[j])
+                local pad=cfg.pads[i]
+                if pad and pad.kind=="extractor" and not t.sites[i] and not teams[1].sites[i] then
+                    F.survey(t,i)
+                end
+            end
+            t.nextBuild=seconds
+        end
+    elseif cmd=="assist" and frontier then
+        teams[0].assist=not teams[0].assist
+    elseif cmd=="build" or cmd=="place" then
+        local t,i=teams[0],tonumber(arg)
+        local reason
+        if cmd=="place" then
+            i,reason=place(t,arg,tonumber(args[3]),tonumber(args[4]))
+        elseif not frontier or (cfg.pads[i] and cfg.pads[i].kind=="extractor") then
+            if frontier and F.survey(t,i,true) then
+                i,reason=nil,"SURVEY CANCELLED"
+            else
+                local success,msg=build(t,i)
+                if not success then
+                    if frontier and not t.sites[i] and not teams[1].sites[i] then
+                        F.survey(t,i)
+                        t.nextBuild=seconds
+                        msg="SURVEY ORDERED    /    SECURE UNITS WILL BUILD"
+                    end
+                    i,reason=nil,msg
+                end
+            end
+        else i=nil end
+        publish("buildFeedback",reason or "")
+        publish("buildSite",i or 0)
         publish("buildResult",(Spring.GetGameRulesParam("buildResult") or 0)+1)
     elseif cmd=="production" then
         local t,index=teams[0],tonumber(arg)
@@ -819,6 +1021,14 @@ function gadget:RecvLuaMsg(msg,player)
         local action,value=args[3],args[4]
         if action=="plan" then
             line.plan,line.cycle,line.auto=line.plan%#plans+1,2,true
+            if value=="all" then
+                t.plan,t.cycle,t.auto=line.plan,2,true
+                for _,factory in pairs(t.sites) do
+                    if factory.kind=="factory" then
+                        factory.plan,factory.cycle,factory.auto=line.plan,2,true
+                    end
+                end
+            end
         elseif action=="auto" then
             line.auto=not line.auto
         elseif action=="train" then

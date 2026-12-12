@@ -36,7 +36,9 @@ local function uncross(list,targets)
     for pass=1,2 do
         local changed=false
         for i,a in ipairs(list) do
-            for j=i+1,#list do
+            -- The rank sort already separates the flanks. Restrict the
+            -- polish pass to local neighbours on very long fronts.
+            for j=i+1,min(i+48,#list) do
                 local b=list[j]
                 if a.r==b.r and a.rank==b.rank then
                     local p,q=targets[a.index],targets[b.index]
@@ -53,8 +55,48 @@ end
 
 -- Exclude buildings and terrain from group destinations, ignoring mobile
 -- occupants who will move out of the way. Keep the same solver in the HUD.
-local function clearSlots(list,targets)
+-- A spatial index of reserved destinations. One cell spans the diameter
+-- of the largest unit, so a possible overlap is at most one cell away.
+local function slotIndex(list,targets,span)
+    local buckets={}
+    local function key(x,z)
+        return math.floor(z/span)*65536+math.floor(x/span)
+    end
+    local function reserve(u,x,z)
+        local k=key(x,z)
+        local bucket=buckets[k]
+        if not bucket then bucket={} buckets[k]=bucket end
+        bucket[#bucket+1]=u
+    end
+    for _,u in ipairs(list) do
+        local p=targets[u.index]
+        reserve(u,p[1],p[2])
+    end
+    local function free(u,x,z)
+        local k=key(x,z)
+        for row=-1,1 do
+            for col=-1,1 do
+                local bucket=buckets[k+row*65536+col]
+                if bucket then
+                    for _,other in ipairs(bucket) do
+                        -- A shifted hull may still be in its original bucket.
+                        -- Always consult its current position.
+                        local p=targets[other.index]
+                        if u~=other and (x-p[1])^2+(z-p[2])^2<(u.r+other.r)^2 then
+                            return false
+                        end
+                    end
+                end
+            end
+        end
+        return true
+    end
+    return free,reserve
+end
+
+local function clearSlots(list,targets,largest)
     if not Spring.TestMoveOrder then return end
+    local free,reserve
     for _,u in ipairs(list) do
         if u.name~="arc" then
             local def=Spring.GetUnitDefID(u.id)
@@ -76,20 +118,14 @@ local function clearSlots(list,targets)
                 return true
             end
             if not fits(p[1],p[2]) then
+                if not free then free,reserve=slotIndex(list,targets,largest*2) end
                 local found=false
                 for radius=40,240,40 do
                     for i=0,11 do
                         local angle=i*math.pi/6
                         local x,z=p[1]+math.cos(angle)*radius,p[2]+math.sin(angle)*radius
-                        local clear=true
-                        for _,other in ipairs(list) do
-                            local q=targets[other.index]
-                            if u~=other and (x-q[1])^2+(z-q[2])^2<(u.r+other.r)^2 then
-                                clear=false
-                                break
-                            end
-                        end
-                        if clear and fits(x,z) then
+                        if free(u,x,z) and fits(x,z) then
+                            reserve(u,x,z)
                             p[1],p[2],found=x,z,true
                             break
                         end
@@ -150,7 +186,16 @@ function M.assign(units,ax,az,bx,bz)
         else
             -- Fold short fronts into balanced ranks, avoiding a single
             -- deep file or a pile of overlapping goals on a short drag.
-            columns=max(math.ceil(sqrt(n)),1+math.floor(length/(2*largest)))
+            local minimum=math.ceil(sqrt(n))
+            columns=max(minimum,1+math.floor(length/(2*largest)))
+            -- A diagonal drawn to opposite corners can fit one long row,
+            -- but stacked rows also need room perpendicular to that line.
+            while columns>minimum do
+                local span=(columns-1)*2*largest
+                local depth=(math.ceil(n/columns)-1)*2*largest
+                if span*abs(tx)+depth*abs(fx)<=wx and span*abs(tz)+depth*abs(fz)<=wz then break end
+                columns=columns-1
+            end
         end
     end
     local rows=math.ceil(n/columns)
@@ -204,7 +249,7 @@ function M.assign(units,ax,az,bx,bz)
     local oz=max(margin-z0,min(0,Game.mapSizeZ-margin-z1))
     for _,p in ipairs(targets) do p[1],p[2]=p[1]+ox,p[2]+oz end
     if rows>1 then uncross(list,targets) end
-    clearSlots(list,targets)
+    clearSlots(list,targets,largest)
     return targets
 end
 
@@ -234,16 +279,23 @@ function M.pace(units,slots)
             local dx,dz=slots[i][1]-x,slots[i][2]-z
             local d=sqrt(dx*dx+dz*dz)
             if d>70 and not inCombat(u,x,z) then
-                group[#group+1]={u=u,x=x,z=z,slot=slots[i],speed=move.maxSpeed,d=d}
+                group[#group+1]={u=u,x=x,z=z,slot=slots[i],speed=move.maxSpeed,d=d,eta=d/move.maxSpeed}
             end
         end
     end
+    -- Check the slowest arrivals first. Even a packed 600-unit formation
+    -- usually needs just its first neighbour to determine its speed.
+    table.sort(group,function(a,b)
+        if a.eta~=b.eta then return a.eta>b.eta end
+        return a.u.id<b.u.id
+    end)
     local frame=Spring.GetGameFrame()
     for _,a in ipairs(group) do
-        local seconds=a.d/a.speed
+        local seconds=a.eta
         for _,b in ipairs(group) do
+            if b.eta<=seconds then break end
             local dx,dz=a.x-b.x,a.z-b.z
-            if dx*dx+dz*dz<=900*900 then seconds=max(seconds,b.d/b.speed) end
+            if dx*dx+dz*dz<=900*900 then seconds=b.eta break end
         end
         local cap=max(30,a.d/seconds)
         if seconds>2 and cap<a.speed*.97 then

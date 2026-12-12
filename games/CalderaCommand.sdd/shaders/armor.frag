@@ -15,6 +15,7 @@ in vec3 eye;
 in vec3 N;
 in vec2 uv;
 in vec3 localPos;
+in float accessLight;
 
 float sq(float x){return x*x;}
 vec3 fresnel(vec3 f0, float c){return f0+(1.-f0)*pow(1.-clamp(c,0.,1.),5.);}
@@ -51,53 +52,71 @@ vec3 brdf(vec3 n,vec3 v,vec3 l,vec3 f0,vec3 diffuse,float rough,float coat) {
 }
 
 void main(){
-    vec4 paint=texture(hull,uv);
-    vec3 m=texture(finish,uv).rgb;
-    vec3 base=mix(paint.rgb,livery,min(1.,paint.a*1.13));
+    // Even the smallest facets sample their own material stripe. Coarser
+    // mip levels would otherwise bleed lamps and team colors into rubber.
+    vec2 dx=dFdx(uv),dy=dFdy(uv);
+    dx*=.010/max(.010,max(abs(dx.x),abs(dx.y)/16.));
+    dy*=.010/max(.010,max(abs(dy.x),abs(dy.y)/16.));
+    vec4 paint=textureGrad(hull,uv,dx,dy);
+    vec3 m=textureGrad(finish,uv,dx,dy).rgb;
+    // Desaturate broad enamel panels at inspection distance. The field
+    // recognition pass below can still use the full team pigment.
+    vec3 enamelTint=mix(livery,vec3(.27,.285,.29),.29);
+    vec3 base=mix(paint.rgb,enamelTint,min(1.,paint.a*1.13));
     float dist=length(eye);
-    float closeup=1.-smoothstep(110.,530.,dist);
-    // Piece-space coordinates keep the paint attached while a joint turns.
-    // A second projection breaks up streaks along the first projection axis.
-    vec2 coord=localPos.xz+localPos.y*vec2(.41,-.86);
-    vec2 detail=localPos.xy+localPos.z*vec2(-.72,.56);
-    vec3 masks=texture(field,coord/54.+finishParams.yz).rgb;
-    vec3 fine=texture(field,detail/17.+finishParams.zy).rgb;
-    float enamel=(1.-smoothstep(.56,.82,m.g))*(1.-step(.1,m.r))*smoothstep(.17,.35,paint.g);
-    float exposed=1.-smoothstep(.08,.32,m.r);
-    float grit=(fine.b-.5)*closeup;
-    float stain=(masks.g-.5)*.64+(fine.g-.5)*.36;
-    float patch=masks.r*enamel*(1.-smoothstep(220.,790.,dist));
-    base*=mix(vec3(1.),vec3(.74,.78,.76),patch);
-    base*=1.+(stain*.27+grit*.15)*exposed*closeup;
-    float height=cameraPos.y-eye.y-finishParams.x;
-    float dust=1.-smoothstep(1.,11.,height+stain*12.+grit*4.);
-    dust*=exposed*closeup*(.46+.3*stain);
-    base=mix(base,vec3(.36,.302,.244),dust);
-    float rough=clamp(m.b+.014+grit*.28+stain*.11*closeup+dust*.37,.2,.96);
-    float metal=m.g*(1.-dust);
-    float coat=.21*max(paint.a,1.-metal)*smoothstep(.17,.51,max(base.r,base.b))*(1.-dust);
-    vec3 albedo=pow(max(base,vec3(.001)),vec3(2.2));
     vec3 n=normalize(N),v=normalize(eye);
-    // Screen-space surface gradient of a piece-local height field. The
-    // texture stays attached to each moving part. Fade before it aliases.
-    vec3 dpdx=dFdx(-eye),dpdy=dFdy(-eye);
-    vec3 rx=cross(dpdy,n),ry=cross(n,dpdx);
-    float det=dot(dpdx,rx);
-    float relief=.016*grit+.013*m.g+.027*stain;
-    vec3 slope=(dFdx(relief)*rx+dFdy(relief)*ry)*sign(det)/max(1.e-7,abs(det));
-    n=normalize(n-closeup*slope/max(1.,length(slope)*12.));
+    // Small units share a cheap material path. The branch is uniform
+    // across each draw, so texture gradients inside it remain valid.
+    float closeup=smoothstep(.073,.29,finishParams.w);
+    float access=mix(.64+.36*accessLight,.28+.72*accessLight,closeup);
+    float dust=0.;
+    float rough=m.b;
+    if (finishParams.w>.073) {
+        // Two non-parallel projections in piece space keep abrasion and
+        // embedded dust attached to moving armor at every model scale.
+        vec2 coord=localPos.xz+localPos.y*vec2(.41,-.86);
+        vec2 detail=localPos.xy+localPos.z*vec2(-.72,.56);
+        vec3 masks=texture(field,coord/54.+finishParams.yz).rgb;
+        vec3 fine=texture(field,detail/17.+finishParams.zy).rgb;
+        float enamel=(1.-smoothstep(.56,.82,m.g))*(1.-step(.1,m.r))*smoothstep(.17,.35,paint.g);
+        float exposed=1.-smoothstep(.08,.32,m.r);
+        float grit=fine.b-.5;
+        float stain=(masks.g-.5)*.64+(fine.g-.5)*.36;
+        float patch=masks.r*enamel*closeup;
+        base*=mix(vec3(1.),vec3(.78,.81,.82),patch);
+        base*=1.+(stain*.22+grit*.12)*exposed*closeup;
+        float height=cameraPos.y-eye.y-finishParams.x;
+        dust=1.-smoothstep(1.,10.,height+stain*11.+grit*4.);
+        dust*=exposed*closeup*(.41+.28*stain);
+        base=mix(base,vec3(.36,.302,.244),dust);
+        rough+=(grit*.21+stain*.16)*closeup+dust*.32;
+        // Screen-space surface gradient for piece-local height relief.
+        vec3 dpdx=dFdx(-eye),dpdy=dFdy(-eye);
+        vec3 rx=cross(dpdy,n),ry=cross(n,dpdx);
+        float det=dot(dpdx,rx);
+        float relief=.008*grit+.012*m.g+.014*stain;
+        vec3 slope=(dFdx(relief)*rx+dFdy(relief)*ry)*sign(det)/max(1.e-7,abs(det));
+        n=normalize(n-closeup*slope/max(1.,length(slope)*16.));
+    }
+    // Broaden undersampled specular lobes before they turn into sparkles.
+    vec3 dnx=dFdx(n),dny=dFdy(n);
+    rough=clamp(sqrt(rough*rough+min(.09,.28*(dot(dnx,dnx)+dot(dny,dny)))),.22,.96);
+    float metal=m.g*(1.-dust);
+    float coat=.23*max(paint.a,1.-metal)*smoothstep(.17,.51,max(base.r,base.b))*(1.-dust);
+    vec3 albedo=pow(max(base,vec3(.001)),vec3(2.2));
     float nv=clamp(dot(n,v),0.,1.);
     vec3 f0=mix(vec3(.04),albedo,metal);
     vec3 diff=albedo*(1.-metal);
     vec3 sun=normalize(vec3(-.78,.52,-.34));
     vec3 color=brdf(n,v,sun,f0,diff,rough,coat)*vec3(4.3,3.55,2.71);
-    vec3 ambient=mix(vec3(.105,.087,.082),vec3(.425,.462,.54),n.y*.5+.5);
-    color+=ambient*diff;
+    vec3 ambient=mix(vec3(.162,.127,.105),vec3(.57,.638,.75),n.y*.5+.5);
+    color*=.54+.46*access;
+    color+=ambient*diff*access;
     vec3 R=reflect(-v,n);
-    color+=environment(R,rough)*fresnel(f0,nv)*(1.-.78*rough);
+    color+=environment(R,rough)*fresnel(f0,nv)*(1.-.67*rough)*access;
     vec3 rim=normalize(vec3(.44,.28,.85));
-    color+=brdf(n,v,rim,f0,diff,rough,coat)*vec3(1.2,1.57,1.94);
-    color+=pow(1.-nv,3.)*vec3(.059,.082,.108)*max(.25,n.y+.55);
+    color+=brdf(n,v,rim,f0,diff,rough,coat)*vec3(1.25,1.63,2.04)*access;
+    color+=pow(1.-nv,3.)*vec3(.082,.105,.146)*max(.25,n.y+.55)*access;
     // World-space point lights are selected for each rigid unit, so all its
     // joints respond consistently to power cores, volleys and hot debris.
     for (int i=0;i<lampCount;i++) {
@@ -114,7 +133,7 @@ void main(){
     float marker=step(paint.g*2.,paint.r);
     float lamp=smoothstep(.70,.82,m.r);
     float pulse=smoothstep(.83,.97,sin(seconds*5.1+localPos.z*.09));
-    vec3 energy=mix(vec3(.035,.36,.48),vec3(1.,.215,.025)*(.78+.22*pulse),marker);
+    vec3 energy=mix(vec3(.05,.50,.65),vec3(1.,.215,.025)*(.78+.22*pulse),marker);
     energy=mix(energy,vec3(1.,.96,.81),lamp);
     color+=energy*smoothstep(.08,.56,m.r)*.66;
     color=mix(color,vec3(.95,.91,.77),lamp*.6);

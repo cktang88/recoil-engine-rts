@@ -97,7 +97,7 @@ for i=1,#p do assert((p[i][1]-1000)*(i-6.5)>0,"crossed the centerline") end
 -- degenerate drags, and orders against all four edges.
 for _,mixed in ipairs({false,true}) do
     group={}
-    for i=1,cfg.limit do
+    for i=1,cfg.frontierLimit do
         add(group,mixed and cfg.units[(i-1)%#cfg.units+1] or "titan",3000,3000)
     end
     verify(group,3000,3000)

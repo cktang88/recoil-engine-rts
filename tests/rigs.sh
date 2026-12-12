@@ -18,7 +18,7 @@ cp -R maps/Caldera.sdd "$run/maps/"
 # Observe the actual primary flash call, independently of the projectile.
 sed -i '1i\local emit=EmitSfx\nlocal function EmitSfx(p,fx)\n if fx==1024 then Spring.SetUnitRulesParam(unitID,"testFlash",p) end\n return emit(p,fx)\nend' "$game/scripts/machine.lua"
 cp -R "$base"/{base,spring-headless,fonts,luaui.lua,LuaUI} "$run/"
-sed 's/MapName=Needle Pass/MapName=Caldera/;s/autotest=0/autotest=1/;s/HostPort=0/HostPort=0; MaxSpeed=100; MinSpeed=30/' "$game/LuaUI/skirmish.txt" >"$run/rigs.txt"
+sed 's/MapName=[^;]*/MapName=Caldera/;s/autotest=0/autotest=1/;s/HostPort=0/HostPort=0; MaxSpeed=100; MinSpeed=30/' "$game/LuaUI/skirmish.txt" >"$run/rigs.txt"
 cp settings.cfg "$run/test.cfg"
 cd "$run"
 timeout -k 5 90 ./spring-headless --isolation --only-local --config "$run/test.cfg" "$run/rigs.txt" >"$log" 2>&1 || { tail -25 "$log"; exit 1; }
