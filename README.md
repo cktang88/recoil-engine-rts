@@ -2,9 +2,19 @@
 
 Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-time, single-player skirmish built for the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Give the fleet a standing order, direct reinforcements to a contested relay, or draw a formation for a single squad. Both sides can see the whole map.
 
-[Launch the game](#launch) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls)
+[Gameplay videos](#gameplay-videos) · [Launch the game](#launch) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls)
 
 ![Vanguard and Sovereign forces fighting over the central relay in Caldera Basin](docs/screenshots/relay-battle.jpg)
+
+## Gameplay videos
+
+| Battle for the central relay | Units in motion |
+| --- | --- |
+| [![Two Legion armies trading fire around the central relay in Caldera Basin](docs/screenshots/legion.webp)][legion] | [![Titan and Strider turning to fire, followed by a Tempest rocket salvo](docs/screenshots/motion.webp)][motion] |
+| [**Legion skirmish · 29 s · MP4**][legion] | [**Turrets, salvos and walking cycles · 17 s · MP4**][motion] |
+
+[legion]: https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/main/docs/videos/legion.mp4
+[motion]: https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/main/docs/videos/motion.mp4
 
 ## In-game screenshots
 
