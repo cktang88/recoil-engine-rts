@@ -1,13 +1,13 @@
 """Skate surface-effect skirmisher and Osprey compound lift gunship.
 
 Run python tools/hovercraft.py in the repository root. Each craft has
-two rotary joints and a complete azimuth, elevation and recoil hierarchy.
+independent lift rotors and a complete azimuth, elevation and recoil hierarchy.
 """
 from math import pi, cos, sin, tau
 import numpy as np
 from bastion import anchor_rim, frame
 from models import WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW, GOLD, RED, LIGHT, NAVY
-from surface import Surface, xy
+from surface import Surface
 from needle import shell
 from wisp import chine, foil, turbine
 
@@ -44,7 +44,7 @@ def round_model(p):
 def launcher(m):
     # Two reserve cassettes flank the raised central guide. The yoke
     # carries a single center slide and staggered outboard housings.
-    p=swivel(m,(0,8.97,-2.16),7.37,10.18)
+    p=swivel(m,(0,18.84,-13.91),8.32,10.18)
     shell(p,[(0,-.81,-12.4,8.91,2.69,1.28),(0,-.83,-9.63,10.21,3.41,1.33),
              (0,-.84,2.68,10.63,3.31,1.87),(0,-1.67,8.38,9.83,1.74,1.01)],ARMOR)
     for s in (-1,0,1):
@@ -78,237 +78,112 @@ def launcher(m):
     round_model(d)
     anchor_rim(d)
     d.child('muzzle',(0,0,17.12))
+    rescale(m.children[-1],.729)
 
 
-def lift_well(m,s):
-    # The two low side wells pump into a continuous skirt. Their dark
-    # bellmouths stay unobstructed even from directly overhead.
-    x,z=s*16.79,1.12
-    for y,r,b,h,mat in [(4.08,8.11,2.39,3.58,BLACK),(6.37,8.49,2.03,2.12,DARK),
-                         (7.94,8.38,2.33,1.42,TEAM),(8.41,6.59,.65,.61,ARMOR)]:
-        m.ring((x,y,z),r,b,h,mat,48)
-    m.disc((x,3.8,z),6.89,.76,BLACK,n=32)
-    fan=m.child('fan1' if s<0 else 'fan2',(x,6.47,z))
-    turbine(fan,5.75,9,1.96,s*.39)
+def rescale(piece,factor):
+    """Reuse the complete joint assembly in a smaller vehicle envelope."""
+    if piece.verts:
+        verts=np.asarray(piece.verts).copy()
+        verts[:,:3]*=factor
+        piece.verts=list(verts)
+    for child in piece.children:
+        child.offset*=factor
+        rescale(child,factor)
+
+
+def duct(m,s,x,y,z,r,number):
+    """Recessed, driven lift fan with ceramic service segments around the rim."""
+    x*=s
+    for height,rad,width,depth,mat in [
+            (-.57,.85,.22,.63,BLACK),(-.29,.97,.29,.48,ARMOR),
+            (-.06,1,.25,.19,TEAM),(.016,.97,.27,.12,DARK)]:
+        m.ring((x,y+r*height,z),r*rad,width*r,depth*r,mat,36)
+    m.disc((x,y-.64*r,z),.77*r,.11*r,BLACK,n=32)
+    fan=m.child('fan'+str(number),(x,y-.24*r,z))
+    turbine(fan,r*.66,11,.215*r,s*.43)
     for i in range(3):
         a=i*tau/3+.17
-        m.strut((x,8.11,z),(x+6.79*cos(a),8.48,z+6.79*sin(a)),.24,DARK,1.64,8)
-    m.disc((x,8.31,z),1.58,.84,DARK,n=20)
-    m.disc((x,8.78,z),1.04,.21,TEAM,n=16)
-    # Flared aft hull wraps around the drive outlets and carries the rudders.
-    m.loft([(15.57*s,6.26,-17.96,4.11,2.91),(16.15*s,5.94,-14.42,5.33,3.58),
-            (17.1*s,5.81,-9.17,6.16,3.17),(17.45*s,5.11,-6.17,6.74,2.29)],ARMOR,24,.46)
-    chine(m,TEAM,[(-17.42,15.81*s,4.66,6.28,9.86),(-13.,16.26*s,5.68,6.76,10.84),
-                  (-8.71,17.38*s,5.9,6.15,9.44),(-5.06,17.56*s,5.31,6.12,8.53)])
-    with frame(m,(s*15.57,6.42,-17.96),(0,pi,0)):
-        m.box((0,0,0),(8.37,5.64,1.54),DARK,.31)
-        m.box((0,0,.68),(7.71,4.76,.79),BLACK,.27)
-        for dx in (-2.24,0,2.24):
-            m.box((dx,0,1.08),(.41,4.15,1.42),GRAY,.14,(0,-.21*s,0))
-    foil(m,s,TEAM,[(7.34,19.23,-7.82,-18.14,1.91),(10.38,20.6,-10.3,-19.48,1.21),
-                   (13.37,22.48,-15.21,-20.12,.61)],True)
-    m.box((s*22.24,13.09,-18.43),(.71,.56,2.42),LIGHT if s>0 else RED,.18)
-    # Tapered splash guard, connecting the front lip to the outside of the duct.
-    foil(m,s,ARMOR,[(9.,5.18,18.34,5.98,2.88),(19.,5.67,12.41,7.79,2.76),
-                    (24.12,6.14,6.37,3.22,1.91)])
-    foil(m,s,TEAM,[(7.62,6.69,18.33,6.61,1.69),(18.84,7.23,12.63,7.81,1.17),
-                   (24.12,7.23,6.28,3.44,.88)])
-
-
-def deck_plates(m,s):
-    """Skate bow plating, pressure-duct access and rim-replacement panels."""
-    # The segmented intake liner is removable from above. Attach each
-    # scalloped part to the dark load ring at the two ends of its arc.
-    x,z=s*16.79,1.12
-    m.ring((x,8.53,z),8.41,2.25,.51,DARK,48)
+        m.strut((x,y,z),(x+.78*r*cos(a),y+.045*r,z+.78*r*sin(a)),.031*r,DARK,1.41,8)
+    m.disc((x,y,z),.169*r,.11*r,DARK,n=16)
+    m.disc((x,y+.064*r,z),.113*r,.041*r,STEEL,n=16)
+    m.disc((x,y+.089*r,z),.069*r,.044*r,GOLD,n=8)
     for j in range(6):
         start=j*tau/6+.024
         stop=(j+1)*tau/6-.024
         sections=[]
-        for angle in np.linspace(start,stop,9):
-            sections.append([(x+u*cos(angle),v,z+u*sin(angle)) for u,v in
-                              [(6.54,8.58),(6.54,9.02),(6.73,9.13),(8.12,9.13),
-                               (8.3,8.96),(8.3,8.58)]])
+        for angle in np.linspace(start,stop,8):
+            sections.append([(x+r*u*cos(angle),y+r*v,z+r*u*sin(angle)) for u,v in
+                              [(.72,.031),(.72,.081),(.75,.097),(.91,.097),(.96,.061),(.96,.031)]])
         m.hull((0,0,0),sections,TEAM if j in (0,3) else WHITE)
         for a in (start+.09,stop-.09):
-            m.disc((x+7.43*cos(a),9.14,z+7.43*sin(a)),.19,.16,ARMOR,n=6,bevel=0)
-    m.disc((x,8.91,z),.63,.26,STEEL,n=16)
-    m.disc((x,9.11,z),.39,.23,GOLD,n=6,bevel=0)
-    # Vent the aft drive above its outlet. The light plate protects the
-    # intake plumbing on the inner edge of each rudder.
-    with frame(m,(16.11*s,10.64,-12.57),(.046,-.12*s,0)):
-        m.box((0,0,0),(6.53,.77,7.46),DARK,.21)
-        m.box((0,.37,0),(6.26,.38,7.11),WHITE,.18)
-        m.vents(0,.61,.13,4.79,5.31,6)
-    # The shoulder cap overlaps the blue and the tub beneath it. The
-    # leading edge remains dark, giving the lip a consistent thickness.
-    shell(m,[(10.02*s,8.13,8.51,3.97,.56,.32),(12.43*s,8.42,10.34,5.37,.54,.31),
-             (9.54*s,8.28,14.06,4.93,.51,.27),(6.43*s,7.79,19.13,2.74,.28,.15)],WHITE)
-    with frame(m,(10.78*s,8.98,12.64),(.08,-s*.52,0)):
-        m.box((0,.03,0),(5.11,.31,3.62),ARMOR,.16)
-        m.box((0,.18,0),(4.62,.24,3.14),GRAY,.14)
-        m.tube([(-.9,.32,0),(-.81,.73,0),(.81,.73,0),(.9,.32,0)],.11,STEEL,8)
-        for dx in (-1.73,1.73):
-            m.disc((dx,.36,0),.14,.18,DARK,n=6,bevel=0)
-    m.strut((s*14.68,8.88,11.26),(s*8.18,8.41,18.07),.18,ARMOR,n=8)
-    m.tube([(s*8.04,6.52,19.83),(s*7.22,6.18,20.84),
-            (s*6.72,5.92,21.83),(s*6.41,6.41,21.34)],.19,GOLD,8)
-    # Overlapping armor fingers cover the open side skirts.
-    for j in range(4):
-        a=(j-1.5)*.42
-        with frame(m,(x+s*8.27*cos(a),5.31,z+8.27*sin(a)),(0,-s*a,0)):
-            m.box((0,0,0),(.62,3.84,3.28),ARMOR,.24,slope=1.27)
-            m.box((s*.32,.47,0),(.26,2.06,2.97),NAVY,.17)
+            m.disc((x+.84*r*cos(a),y+.102*r,z+.84*r*sin(a)),.024*r,.02*r,ARMOR,n=6,bevel=0)
+
+
+def bow(m,s):
+    # Bow rails have a sprung core with three independent fairings. The
+    # open foredeck gives a clear view beneath the elevated cassette.
+    m.loft([(s*12.14,10.33,-10.07,2.67,1.23),(s*13.71,10.09,-6.03,2.27,2.42),
+            (s*10.33,8.31,7.39,1.76,1.71),(s*7.62,7.86,14.61,2.16,1.72),
+            (s*4.46,7.43,18.44,2.36,1.98),(s*2.92,7.27,19.61,1.27,1.46)],DARK,20,.54)
+    shell(m,[(s*12.88,11.34,-10.18,1.98,1.68,.72),(s*13.71,11.63,-6.82,2.5,2.27,.84),
+             (s*12.07,10.74,-1.66,1.98,1.39,.71)],TEAM)
+    shell(m,[(s*11.93,10.21,-1.44,1.79,1.74,.88),(s*10.39,9.32,6.74,1.68,1.15,.63),
+             (s*9.08,8.82,10.26,1.68,.92,.41)],WHITE)
+    shell(m,[(s*8.92,8.61,10.34,1.88,.97,.48),(s*7.37,8.26,14.82,2.73,1.54,.71),
+             (s*4.29,7.96,18.91,2.82,1.89,.92),(s*2.81,7.41,19.91,1.46,1.21,.49)],TEAM)
+    m.tube([(s*14.52,10.18,-7.13),(s*13.62,10.21,-1.46),(s*11.61,8.46,7.48),
+            (s*9.36,7.99,14.42),(s*5.81,7.27,18.16)],.29,STEEL)
+    with frame(m,(s*10.56,10.86,4.61),(.19,-s*.24,0)):
+        m.box((0,0,0),(.76,.24,7.34),ARMOR,.12)
+        m.box((0,.14,0),(.42,.14,6.69),TEAM,.12)
+    with frame(m,(s*6.86,9.74,15.71),(.04,-s*.59,0)):
+        m.hatch(0,0,0,3.16,4.35,GRAY)
+    with frame(m,(s*13.57,13.59,-6.43),(.23,-s*.25,0)):
+        m.vents(0,.06,0,3.04,3.69,5)
+    m.box((s*4.06,7.43,19.38),(2.16,.94,.91),DARK,.18,(0,-s*.31,0))
+    m.box((s*4.07,7.53,19.86),(1.67,.37,.24),LIGHT,.12,(0,-s*.31,0))
+    duct(m,s,11.8,14.1,-13.74,4.42,1 if s<0 else 2)
+    # Exhaust baffles behind each aft fan.
+    shell(m,[(s*10.2,10.01,-20.42,2.51,1.92,.74),(s*11.74,10.93,-17.01,3.21,2.21,.69),
+             (s*11.82,10.88,-16.39,3.91,2.11,.71)],NAVY)
+    with frame(m,(s*10.26,10.13,-20.42),(0,pi,0)):
+        m.grille(0,0,0,4.72,3.49,5)
+    m.strut((s*5.48,9.56,-9.33),(s*11.38,10.32,-9.18),.83,ARMOR)
+    m.strut((s*5.31,10.41,-16.11),(s*10.46,10.53,-17.57),1.12,DARK)
 
 
 def skate():
     m=Surface()
-    # A continuous rubber air dam and a single unbroken chisel-shaped prow.
-    m.loft([(0,4.63,-18.55,12.01,1.94),(0,4.31,-13.11,18.55,2.55),
-            (0,4.11,-6.3,21.32,2.44),(0,4.16,5.38,21.68,2.32),
-            (0,4.44,11.4,17.86,2.32),(0,5.1,18.63,9.27,1.92),
-            (0,6.37,21.31,5.2,.93)],BLACK,36,.41)
-    m.loft([(0,6.81,-19.71,6.72,1.01),(0,6.87,-13.42,12.03,1.86),
-            (0,6.64,-4.,10.78,2.36),(0,6.55,5.04,11.61,2.17),
-            (0,6.8,11.06,13.11,1.55),(0,6.81,18.87,8.02,1.21),
-            (0,7.12,21.57,5.38,.69)],NAVY,24,.39)
-    chine(m,TEAM,[(6.18,0,9.32,6.22,8.57),(10.41,0,14.77,6.67,8.36),
-                  (18.79,0,9.13,6.45,7.9),(21.84,0,5.43,6.66,7.73)])
-    # Recessed central keel covers the duct between the wells.
-    chine(m,DARK,[(3.81,0,5.88,7.27,9.06),(10.37,0,5.43,7.91,8.85),
-                  (16.76,0,3.17,7.27,8.44)])
-    chine(m,NAVY,[(3.81,0,5.42,8.28,9.22),(10.37,0,4.91,8.43,9.01),
-                  (16.31,0,2.81,7.91,8.64)])
-    with frame(m,(0,9.01,11.09),(.062,0,0)):
-        m.box((0,.14,0),(7.39,.48,6.31),ARMOR,.23)
-        m.vents(0,.39,0,6.15,4.81,6)
+    # Low, isolated power raft and swept central turret pedestal.
+    m.loft([(0,9.34,-22.61,3.89,1.71),(0,9.48,-18.11,7.71,2.79),
+            (0,9.34,-9.73,8.27,2.64),(0,9.13,-3.86,6.91,2.46),
+            (0,8.68,-1.72,4.14,1.37)],ARMOR,24,.47)
+    shell(m,[(0,10.22,-21.33,5.32,1.42,.87),(0,11.23,-16.2,7.61,1.52,.92),
+             (0,11.18,-7.51,7.57,1.64,.89),(0,9.47,-1.28,4.51,.84,.52)],TEAM)
+    with frame(m,(0,11.71,-4.31),(.37,0,0)):
+        m.box((0,0,0),(9.,1.09,5.57),WHITE,.19)
+        m.vents(0,.61,0,7.23,4.23,6)
+    m.disc((0,7.59,17.64),1.71,6.79,ARMOR,'x',24)
+    m.disc((0,7.59,17.64),1.89,3.31,GRAY,'x',24)
+    m.box((0,7.66,19.38),(2.49,.91,.51),GLOW,.18)
+    m.strut((0,8.78,-20.4),(0,18.82,-14.52),3.37,DARK,.76,12)
     for s in (-1,1):
-        lift_well(m,s)
-        deck_plates(m,s)
-    # The smoked glass strip under the beak is the sole front-facing sensor.
-    m.loft([(0,7.21,19.28,7.73,.71),(0,7.07,21.86,5.28,.81),
-            (0,7.03,22.27,4.96,.62)],DARK,16,.43)
-    m.box((0,7.04,22.27),(7.38,.67,.27),GLOW,.18)
-    m.box((0,7.03,22.46),(2.67,.25,.11),LIGHT,.04)
-    m.loft([(0,7.32,-20.13,5.31,1.84),(0,8.46,-16.14,6.77,2.52),
-            (0,8.78,-12.86,6.04,2.56),(0,8.31,-9.11,5.19,1.48)],TEAM,24,.47)
+        bow(m,s)
+        m.ram((s*3.76,11.42,-9.84),(s*3.11,17.32,-12.64),.87)
+        m.strut((s*2.23,9.76,-21.73),(s*2.29,17.68,-15.74),1.16,WHITE,.79,8)
+        m.disc((s*3.18,12.25,-20.11),1.11,.62,ARMOR,'x',12)
+    m.disc((0,17.46,-13.48),5.42,1.16,ARMOR,n=32)
+    m.disc((0,18.29,-13.48),5.11,.74,STEEL,n=32)
     launcher(m)
     return m
 
 
-def rotor(m,s):
-    # Large three-blade proprotors. A compact transmission joins the rotor
-    # hub to the spindles below, leaving most of each blade in clean air.
-    r=m.child('fan1' if s<0 else 'fan2',(s*24.66,26.11,2.41))
-    for i in range(3):
-        with frame(r,(0,0,0),(0,i*tau/3+.27,0)):
-            r.disc((2.88,0,0),.68,3.97,STEEL,'x',16)
-            r.disc((4.02,0,0),.89,1.82,DARK,'x',16)
-            with frame(r,(0,0,0),(s*.31,0,0)):
-                foil(r,1,ARMOR,[(4.08,0,.82,-.9,.83),(5.74,0,1.62,-1.63,.63),
-                     (9.37,0,1.87,-1.58,.57),(17.11,.37,1.52,-1.39,.39),
-                     (19.46,.69,.99,-1.51,.28),(20.23,.87,.11,-1.76,.22)])
-                foil(r,1,STEEL,[(5.53,.12,1.59,1.13,.33),(9.41,.12,1.94,1.39,.27),
-                      (16.77,.47,1.65,1.18,.21),(19.37,.76,1.09,.57,.12)])
-                foil(r,1,GOLD,[(18.16,.69,1.21,-1.39,.18),(19.54,.85,.79,-1.47,.18)])
-    for y,rad,h,col in [(-.98,2.26,1.2,ARMOR),(-.13,2.02,.76,DARK),(.52,2.36,.72,ARMOR)]:
-        r.disc((0,y,0),rad,h,col,n=24)
-    r.ellipsoid((0,.86,0),(2.13,1.85,2.13),GRAY,n=24,rings=14)
-
-
-def nacelle(m,s):
-    # The gearbox is forward of the main exhaust trunk. Dark inlet scoops
-    # sit below the transmission and feed the aft turbine.
-    x=s*24.66
-    m.loft([(x,15.97,-14.51,3.24,3.21),(x,15.88,-9.89,4.81,4.93),
-            (x,16.27,-2.74,6.41,6.83),(x,16.77,3.44,6.78,7.21),
-            (x,16.31,9.16,5.88,5.07),(x,15.4,10.78,5.41,3.46)],ARMOR,32,.76)
-    m.loft([(x,17.37,-10.84,3.91,3.7),(x,17.51,-5.85,5.85,5.13),
-            (x,17.22,.72,6.82,6.79),(x,17.33,4.02,6.93,6.8),
-            (x,17.02,9.31,6.17,4.76),(x,17.01,10.86,5.26,2.24)],TEAM,28,.69)
-    # Rounded intake lip, turned inwards to reveal its depth from below.
-    dx,dy=xy(40,.65)
-    def intake(rows,mat):
-        rings=[np.column_stack((x+dx*rx,y+dy*ry,np.full(40,z)))
-               for z,y,rx,ry in rows]
-        m._skin(np.array(rings),mat,caps=False)
-    lip=(13.67,14.45,4.92,3.17)
-    intake([(8.37,14.36,5.94,3.68),(11.65,14.41,5.87,3.96),
-            (13.04,14.45,5.69,3.83),(13.48,14.45,5.46,3.71),
-            (13.79,14.45,5.12,3.38),lip],GRAY)
-    intake([lip,(13.29,14.46,4.63,2.97),(12.57,14.46,4.46,2.84),
-            (11.18,14.46,4.23,2.74)],DARK)
-    m.loft([(x,14.47,10.06,4.79,3.31),(x,14.48,11.35,4.46,2.96)],BLACK,24,.58)
-    m.box((x,14.58,12.23),(.39,6.29,2.18),ARMOR,.18)
-    for dx in (-2.26,2.26):
-        m.box((x+dx,14.42,11.97),(.17,5.81,1.08),ARMOR,.16)
-    m.loft([(x,18.74,9.68,4.13,2.51),(x,18.11,11.61,5.24,1.23),
-            (x,18.12,12.48,4.43,.59)],TEAM,20,.63)
-    for y,r,h,c in [(23.,4.23,1.27,DARK),(23.68,3.89,1.32,TEAM),(24.43,2.76,.71,STEEL),
-                    (24.99,2.44,.73,DARK)]:
-        m.disc((x,y,2.41),r,h,c,n=32,taper=.89)
-    for z,r,d,col in [(-13.11,4.12,2.61,GRAY),(-15.,3.88,2.15,ARMOR),
-                       (-16.04,3.46,1.42,STEEL),(-16.86,3.21,.34,BLACK)]:
-        m.disc((x,15.97,z),r,d,col,'z',28,taper=1.08)
-    m.disc((x,15.97,-17.13),2.58,.33,DARK,'z',28)
-    m.disc((x,15.97,-17.31),1.96,.14,BLACK,'z',28)
-    m.loft([(x,15.12,-2.33,7.01,.62),(x,15.13,1.23,7.21,.74),
-            (x,15.13,4.21,7.23,.62)],NAVY,16,.66)
-    m.box((x+s*7.13,15.19,3.1),(.37,.68,2.15),RED if s<0 else LIGHT,.23)
-    rotor(m,s)
-
-
-def outrigger(m,s):
-    # A deep through-wing houses the cross drive. The swept joint fairing
-    # turns downward into a circular tilting spindle on the outer panel.
-    foil(m,s,DARK,[(4.,16.26,10.38,-10.01,6.71),(12.1,16.87,8.78,-9.11,4.66),
-                   (19.15,17.17,7.43,-6.12,3.19),(23.,17.18,7.,-4.,2.74)])
-    foil(m,s,WHITE,[(5.21,18.28,10.39,-8.44,4.66),(11.44,18.37,9.11,-7.72,3.35),
-                    (16.21,18.43,8.19,-6.11,2.32),(19.26,18.17,7.42,-4.27,1.78)])
-    foil(m,s,GRAY,[(9.1,17.21,-8.26,-10.44,1.94),(17.54,17.64,-5.31,-8.24,1.61)])
-    m.disc((s*17.42,16.83,1.96),4.47,5.03,TEAM,'x',24)
-    m.disc((s*18.23,16.83,1.96),4.69,.84,DARK,'x',24)
-    m.disc((s*18.87,16.83,1.96),4.63,.44,STEEL,'x',24)
-    m.ram((s*7.14,11.02,-3.86),(s*18.79,14.73,-.93),.76)
-
-
-def keel(m,s):
-    # Armored gear sponson under the cabin. The lower runner continues
-    # beyond its shock struts to meet the ground at a shallow angle.
-    x=s*8.91
-    m.loft([(s*6.4,10.11,-20.37,1.06,1.9),(s*8.,9.22,-14.62,2.67,3.16),
-            (x,8.69,-4.61,3.94,3.87),(x,8.69,6.42,3.74,3.53),
-            (s*7.16,9.74,16.02,2.81,2.5),(s*5.26,10.12,20.44,1.63,1.51)],ARMOR,24,.68)
-    m.loft([(s*7.74,10.83,-14.27,2.21,1.91),(x,10.21,-4.49,4.12,2.92),
-            (x,10.16,5.82,4.11,2.76),(s*7.11,10.48,16.35,2.64,1.88),
-            (s*6.68,10.77,17.11,1.74,1.51)],TEAM,24,.54)
-    for z in (-7.,7.):
-        m.ram((x,2.38,z),(x-s*2.09,7.83,z-1.51),.72)
-        m.strut((x,2.34,z),(x+.92*s,6.56,z+1.23),.69,DARK)
-    m.tube([(x,4.31,-11.57),(x,2.26,-8.69),(x,2.1,-4.26),
-            (x,2.1,7.51),(x,2.84,10.21),(x,4.17,12.16)],.66,DARK)
-    m.box((x,2.03,0),(2.3,1.18,18.37),ARMOR,.32)
-
-
-def boom(m,s):
-    # Two swept longerons carry the H-tail, leaving an open central slot.
-    m.loft([(s*10.42,15.17,-36.12,1.01,1.73),(s*10.11,15.06,-32.61,1.93,2.14),
-            (s*9.1,14.26,-22.43,2.41,2.82),(s*8.85,14.14,-15.12,3.06,3.46),
-            (s*7.83,14.84,-4.24,4.12,4.73)],NAVY,20,.63)
-    m.loft([(s*10.32,16.66,-34.11,1.09,.74),(s*9.69,16.38,-26.44,1.89,1.16),
-            (s*9.13,16.54,-16.34,2.62,1.68),(s*7.93,17.18,-4.12,3.76,2.04)],WHITE,20,.62)
-    foil(m,s,DARK,[(10.37,9.56,-28.3,-34.2,1.47),(15.71,10.24,-23.18,-35.57,2.09),
-                   (28.44,14.97,-31.72,-37.86,.73)],True)
-    foil(m,s,TEAM,[(15.6,10.58,-24.38,-33.7,2.14),(23.45,13.26,-28.63,-34.97,1.46),
-                    (28.58,15.19,-31.63,-36.14,.75)],True)
-    m.box((s*14.93,28.51,-36.33),(.81,.54,1.88),RED,.18)
-    foil(m,s,WHITE,[(0,16.51,-28.94,-35.81,1.74),
-                    (11.04,16.86,-29.21,-35.67,1.11)])
 
 
 def chin_mount(m):
     # Vented armored chin with a long, independent axial slide.
-    p=swivel(m,(0,8.61,22.08),-4.31,6.24)
+    p=swivel(m,(0,6.96,13.97),-4.31,6.24)
     shell(p,[(0,0,-7.36,3.24,2.71,1.01),(0,0,-3.81,4.66,3.71,1.31),
              (0,0,4.72,4.48,3.48,1.42),(0,0,9.87,3.09,2.77,1.03)],NAVY)
     for s in (-1,1):
@@ -337,6 +212,7 @@ def chin_mount(m):
         d.strut((x,y,13.75),(x,y,18.96),.37,ARMOR,n=8)
     anchor_rim(d)
     d.child('muzzle',(0,0,25.54))
+    rescale(m.children[-1],.729)
 
 
 def cockpit(m):
@@ -391,77 +267,112 @@ def cockpit(m):
     m.box((0,24.66,.87),(2.1,.21,.46),BLACK,.17)
 
 
-def fairings(m,s):
-    """Field-removable engine shells and the two boom-root service doors."""
-    x=s*24.66
-    # Split inlet cladding. The exposed marine-blue shoulder terminates
-    # against a composite lip around the dark mouth and the recessed louvers.
-    shell(m,[(x,22.43,5.02,4.62,.71,.52),(x,22.23,6.53,5.56,1.12,.72),
-             (x,20.13,10.41,5.03,.81,.59),(x,18.32,12.63,4.43,.41,.28)],DARK)
-    shell(m,[(x,22.69,5.31,4.31,.71,.41),(x,22.68,6.64,5.22,.96,.52),
-             (x,20.61,10.38,4.61,.68,.44),(x,18.59,12.56,4.12,.33,.24)],WHITE)
-    with frame(m,(x,22.47,8.87),(.54,0,0)):
-        m.box((0,.11,0),(6.12,.58,3.96),ARMOR,.21)
-        m.vents(0,.39,0,5.46,3.42,5)
-        for dx in (-3.61,3.61):
-            m.strut((dx,.51,-2.63),(dx,.31,1.81),.13,STEEL,n=8)
-    for dx in (-1,1):
-        # Light cheek plates protect the inlet rim at its two lower corners.
-        shell(m,[(x+dx*5.26,14.24,7.8,.74,1.92,.54),
-                 (x+dx*5.73,14.29,9.92,.57,2.36,.46),
-                 (x+dx*5.27,14.46,13.19,.32,1.93,.21)],WHITE)
-        m.box((x+dx*5.86,14.47,10.91),(.56,2.84,1.26),ARMOR,.19)
-        m.box((x+dx*5.98,15.32,10.91),(.56,.84,.85),GOLD,.15)
-    # Trailing shroud carries heat shields and a cooling-air bypass.
-    shell(m,[(x,18.62,-12.12,3.4,.63,.41),(x,20.46,-8.3,4.13,1.03,.83),
-             (x,21.52,-5.81,5.46,1.51,.87),(x,22.91,-1.14,4.57,1.11,.74)],NAVY)
-    with frame(m,(x,22.53,-5.94),(-.36,0,0)):
-        m.box((0,0,0),(7.72,1.41,6.42),WHITE,.23)
-        m.box((0,.63,0),(6.41,.58,5.42),ARMOR,.18)
-        m.vents(0,.94,0,5.91,4.86,7)
-    # The outboard service door is inset into the flared cowl.
-    with frame(m,(x+6.41*s,18.36,1.54),(0,0,-s*1.32)):
-        m.box((0,0,0),(5.34,.76,9.58),DARK,.26)
-        m.box((0,.29,0),(4.72,.61,8.99),GRAY,.21)
-        m.hatch(0,.61,-.69,4.12,5.47,TEAM)
-        m.box((0,.68,2.89),(3.94,.28,.71),WHITE,.1)
-    # A dark spindle shoe continues across the leading edge.
-    m.disc((x,24.16,2.41),3.52,.41,ARMOR,n=24)
-    for i in range(8):
-        a=tau*i/8
-        m.disc((x+3.11*cos(a),24.39,2.41+3.11*sin(a)),.24,.19,STEEL,n=6,bevel=0)
-    with frame(m,(s*12.86,20.19,2.33),(.01,0,-.073*s)):
-        m.box((0,0,0),(4.95,.39,9.86),ARMOR,.17)
-        m.box((0,.21,0),(4.48,.24,9.34),WHITE,.16)
-        m.hatch(0,.35,1.16,3.74,5.22,GRAY)
-        m.box((0,.43,-3.15),(4.46,.21,1.78),TEAM,.11)
-    # Rudder flash and fairing around the hinge give a solid trailing edge.
-    foil(m,s,WHITE,[(24.36,13.66,-29.54,-35.41,1.66),
-                    (26.44,14.52,-30.51,-35.82,1.29)],True)
-    foil(m,s,ARMOR,[(15.96,11.31,-32.81,-35.19,.93),
-                    (26.63,14.83,-35.13,-37.41,.52)],True)
-    shell(m,[(s*9.46,17.56,-22.82,1.88,.63,.29),
-             (s*9.33,18.13,-19.51,2.27,.79,.33),
-             (s*8.77,18.69,-12.17,2.28,.61,.3)],TEAM)
-    with frame(m,(s*9.27,18.94,-17.49),(-.08,-s*.061,0)):
-        m.vents(0,.24,0,3.36,5.14,6)
-    # Lower bay latch and a strip of team paint along the cockpit sill.
-    with frame(m,(s*9.46,13.33,17.5),(.02,-s*.18,0)):
-        m.box((0,0,0),(1.1,3.13,8.13),ARMOR,.21)
-        m.box((.39*s,.11,0),(.68,2.47,7.62),TEAM,.13)
-        for z in (-2.88,2.88):
-            m.disc((s*.76,.04,z),.24,.21,STEEL,'x',6,bevel=0)
+def forward_lift(m,s):
+    # A continuous leading edge aligns the duct, spar and quarter fairing.
+    # Leave the intakes open. The wing closes only below the impellers.
+    x=s*14.84
+    duct(m,s,14.84,15.63,11.94,9.17,1 if s<0 else 2)
+    m.loft([(s*9.64,10.82,-.24,3.16,1.92),(s*13.46,10.08,3.92,7.26,3.91),
+            (s*14.61,7.19,10.51,8.16,3.12),(s*14.11,7.32,16.96,7.42,2.81),
+            (s*12.09,10.63,21.51,5.03,3.75)],NAVY,24,.67)
+    # The outboard cheek is cut away around the starboard or port duct.
+    shell(m,[(s*17.81,11.36,2.94,2.56,2.26,1.12),(s*21.34,11.57,7.74,2.33,3.49,1.24),
+             (s*22.11,11.87,12.4,2.39,3.39,.93),(s*21.01,11.46,17.38,2.48,3.16,1.41),
+             (s*17.74,11.26,21.06,2.24,2.53,1.21)],TEAM)
+    m.loft([(s*19.38,12.12,3.64,.51,.61),(s*23.64,12.38,8.41,.49,.91),
+            (s*24.09,12.66,13.39,.56,.89),(s*23.11,12.07,17.31,.71,.79),
+            (s*19.86,11.73,20.13,.48,.47)],WHITE,12,.61)
+    m.box((s*24.41,12.6,11.87),(.63,1.21,2.46),ARMOR,.21)
+    m.box((s*24.76,12.62,11.87),(.33,.64,1.87),LIGHT if s>0 else RED,.18)
+    # Forward armored brow. Sensor windows sit under its projecting edge.
+    shell(m,[(s*12.53,10.61,18.76,7.61,2.15,1.34),(s*12.06,11.27,21.51,7.42,3.18,1.26),
+             (s*10.21,10.88,24.13,5.31,2.71,.91),(s*9.72,10.53,25.67,3.93,1.86,.63)],ARMOR)
+    shell(m,[(s*12.43,13.16,19.84,6.94,1.21,.61),(s*11.73,14.36,21.53,7.01,1.06,.74),
+             (s*9.32,12.54,25.91,4.83,.61,.43)],WHITE)
+    with frame(m,(s*11.12,14.89,22.58),(.46,-.21*s,0)):
+        m.box((0,0,0),(6.23,.34,3.09),DARK,.11)
+        m.box((0,.24,0),(5.97,.28,2.69),TEAM,.11)
+        for dx in (-2.38,2.38):
+            m.disc((dx,.41,0),.23,.21,STEEL,n=6,bevel=0)
+    m.box((s*10.64,10.83,25.36),(5.72,2.52,1.08),DARK,.18)
+    m.box((s*10.64,10.97,25.95),(4.81,1.32,.33),BLACK,.14)
+    m.box((s*10.67,11.06,26.14),(3.16,.71,.23),GLOW,.14)
+    # Underslung runners and landing legs clear the rotating chin mount.
+    for z in (7.69,17.24):
+        m.ram((s*10.61,2.08,z),(s*12.34,6.42,z-1.71),.58)
+    m.box((s*10.58,1.64,12.36),(2.93,1.61,15.21),ARMOR,.18)
+    m.box((s*10.54,.66,12.36),(2.41,.99,14.26),BLACK,.14)
+    # Sweep the trailing edge into the tail's structural spine.
+    foil(m,s,ARMOR,[(4.67,12.6,7.28,-11.64,5.87),(11.79,12.73,4.27,-3.11,4.74),
+                    (19.71,12.7,5.41,.36,2.49)])
+    foil(m,s,TEAM,[(5.12,14.19,7.45,-9.01,4.26),(11.92,14.06,4.26,-3.27,2.81),
+                   (20.37,13.62,5.23,.19,1.44)])
+    with frame(m,(s*11.94,15.43,.73),(.08,-.38*s,-.08*s)):
+        m.vents(0,.23,0,5.92,4.19,6)
+
+
+def rear_lift(m,s):
+    # A second bank in the tail trims the heavy nose. Its two miniature
+    # cassettes share the forward intake liner and counter-rotate in pairs.
+    x=s*8.72
+    duct(m,s,8.72,12.93,-34.54,5.21,3 if s<0 else 4)
+    m.loft([(x,7.26,-39.16,1.48,1.66),(x,6.36,-35.93,4.71,2.98),
+            (x,6.16,-33.77,4.83,3.06),(x,7.81,-29.67,3.24,1.77)],DARK,20,.77)
+    m.ring((x,4.67,-34.54),4.23,.87,1.53,GRAY,32)
+    m.ring((x,4.14,-34.54),3.59,.46,1.61,DARK,32)
+    m.disc((x,3.54,-34.54),2.99,.36,BLACK,n=24)
+    foil(m,s,ARMOR,[(2.71,9.24,-27.64,-41.97,5.43),(6.71,8.86,-29.41,-39.68,3.14),
+                    (14.11,8.61,-31.61,-37.78,1.67),(17.55,8.81,-32.87,-36.86,.71)])
+    foil(m,s,TEAM,[(12.49,9.24,-31.11,-37.87,1.81),(17.73,9.01,-32.76,-36.82,.84)])
+    foil(m,s,WHITE,[(16.27,9.38,-32.42,-37.13,.89),(17.01,9.3,-32.78,-36.96,.79)])
+    m.strut((s*5.21,9.91,-25.45),(x,10.13,-30.91),1.09,GRAY,.81,10)
+    m.strut((s*3.41,10.18,-40.61),(x,10.41,-38.7),.83,ARMOR,.91,8)
+
+
+def fuselage(m):
+    # Deep tapering torque box linking the two lift stations. The white
+    # top and continuous blue shoulders are legible from either side.
+    m.loft([(0,9.11,-42.79,1.42,1.72),(0,9.47,-38.91,4.36,3.68),
+            (0,9.47,-31.63,4.68,3.47),(0,10.33,-19.46,6.56,4.43),
+            (0,10.62,-6.32,8.26,5.84),(0,10.56,5.31,8.07,6.81)],ARMOR,28,.46)
+    shell(m,[(0,11.86,-40.12,3.13,1.13,.53),(0,12.36,-29.27,4.91,1.52,.83),
+             (0,13.74,-18.08,6.44,2.26,1.43),(0,14.76,-6.27,7.82,2.61,1.39),
+             (0,15.01,4.41,7.14,2.46,1.08)],WHITE)
+    for s in (-1,1):
+        shell(m,[(s*4.26,10.91,-28.71,1.08,1.66,.67),
+                 (s*6.33,11.67,-20.04,1.32,2.31,.69),
+                 (s*7.34,12.12,-7.22,1.73,2.91,.89),
+                 (s*8.09,12.47,-4.16,1.33,2.21,.72)],TEAM)
+        m.tube([(s*5.04,8.87,-25.42),(s*5.87,8.23,-20.66),
+                (s*7.14,8.11,-11.49),(s*7.86,9.66,-5.23)],.41,DARK,8)
+        with frame(m,(s*7.74,11.66,-14.96),(.12,.09*s,-s*pi/2)):
+            m.hatch(0,.12,0,3.68,6.31,GRAY)
+    with frame(m,(0,16.36,-13.71),(-.11,0,0)):
+        m.box((0,.14,0),(9.93,.48,9.13),ARMOR,.17)
+        m.vents(0,.43,0,8.91,7.81,10)
+    with frame(m,(0,15.41,-21.96),(-.18,0,0)):
+        m.hatch(0,.07,0,7.81,5.53,TEAM)
+    # Vertical rudder on the common spine.
+    foil(m,1,ARMOR,[(11.73,0,-24.53,-41.41,3.43),(16.31,0,-29.41,-40.82,2.46),
+                    (24.43,0,-35.43,-41.86,1.17)],True)
+    foil(m,1,TEAM,[(13.91,0,-27.68,-37.98,3.14),(19.37,0,-31.86,-38.61,2.52),
+                   (24.53,0,-35.41,-39.84,1.46)],True)
+    foil(m,1,WHITE,[(21.31,0,-33.36,-41.36,2.21),(22.33,0,-34.08,-41.39,2.02)],True)
+    m.box((0,24.22,-41.16),(1.18,.77,1.71),RED,.16)
 
 
 def osprey():
     m=Surface()
+    # The two flight decks share their pressurized crew module. Seat
+    # it between the forward lift wells with clearance beneath the sill.
     cockpit(m)
+    rescale(m,.709)
+    for v in m.verts:
+        v[:3]+=(0,3.42,8.64)
+    fuselage(m)
     for s in (-1,1):
-        nacelle(m,s)
-        outrigger(m,s)
-        keel(m,s)
-        boom(m,s)
-        fairings(m,s)
+        forward_lift(m,s)
+        rear_lift(m,s)
     chin_mount(m)
     return m
 

@@ -18,7 +18,7 @@ local cfg=dofile("config.lua")
 local ids={}
 UnitDefs={}
 for k,name in ipairs(cfg.units) do
-  UnitDefs[k]={name=name,id=k,health=100,maxWeaponRange=50,canFly=cfg.roster[name].air}
+  UnitDefs[k]={name=name,id=k,health=100,maxWeaponRange=50,canFly=cfg.roster[name].air,canMove=true}
   ids[k]=k
 end
 assert(#ids==22)
@@ -39,7 +39,8 @@ Spring=stub({
 })
 VFS={Include=function(path)
     if path=='config.lua' or path=='LuaUI/strategic.lua' then return dofile(path) end
-    if path=='LuaRules/earthworks.lua' then return {cost=60,seconds=4,range=450} end
+    if path=='LuaRules/earthworks.lua' or path=='LuaUI/earth_preview.lua' then return dofile(path) end
+    if path=='LuaUI/wakes.lua' or path=='LuaUI/energy.lua' then return noop end
     return stub()
 end}
 local fonts=stub({
@@ -128,3 +129,73 @@ for _,v in ipairs({{1280,800},{1920,1080},{1280,1024},{960,720},{2560,1080},{102
  key(98)
  print(v[1].." x "..v[2].." passed class keys, all production tabs, queue and right-click class selection")
 end
+
+-- Preview with the real earthworks planner and submit with UI callbacks.
+resize(1280,800)
+local shift,groundX,samples,vertices=false,2241,0,0
+Spring.GetModKeyState=function() return false,false,false,shift end
+Spring.GetGroundHeight=function(x,z) return 120+12*math.sin(x/90) end
+Spring.TraceScreenRay=function() return "ground",{groundX,120,6144} end
+Spring.GetUnitsInCylinder=function() samples=samples+1 return {1} end
+gl.Vertex=function(_,_,z) if z then vertices=vertices+1 end end
+local function preview(x)
+  groundX=x
+  mx,my=width*.5,height*.5
+  vertices=0
+  DrawWorld()
+  draw()
+end
+local function tool(name)
+  local label=find(name,function(a) return a.y==255 end)
+  click(label.x,label.y)
+end
+draw()
+lastMessage=nil
+tool("RAISE")
+preview(2241)
+assert(vertices>100 and not lastMessage)
+local calls=samples
+preview(2242)
+assert(samples==calls,"recomputed the same snapped terrain preview")
+shift=true
+click(W/2,H/2)
+assert(lastMessage=="terrain raise 2240 6144 2240 6144")
+lastMessage=nil
+preview(2336)
+click(W/2,H/2)
+assert(lastMessage=="terrain raise 2336 6144 2336 6144")
+shift=false
+key(27)
+lastMessage=nil
+preview(2240)
+assert(vertices==0)
+tool("RAMP")
+preview(2240)
+MousePress(mx,my,1)
+preview(2264)
+MouseRelease(mx,my,1)
+assert(not lastMessage,"short ramp was submitted")
+preview(2240)
+MousePress(mx,my,1)
+preview(2472)
+assert(vertices>100)
+MouseRelease(mx,my,1)
+assert(lastMessage=="terrain ramp 2240 6144 2472 6144")
+lastMessage=nil
+tool("LOWER")
+preview(4000)
+assert(vertices==0)
+click(W/2,H/2)
+assert(not lastMessage,"order outside supply reach was submitted")
+preview(2240)
+assert(vertices>100)
+click(W/2,H/2,3)
+preview(2240)
+assert(vertices==0 and not lastMessage)
+tool("LEVEL")
+preview(2240)
+assert(vertices>100)
+MousePress(mx,my,1)
+MouseRelease(mx,120,1)
+assert(not lastMessage,"terrain order released on controls was submitted")
+print("Terrain wireframes, grid caching, support, ramp drag, cancellation and repeated orders passed")

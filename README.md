@@ -2,7 +2,7 @@
 
 **Frontier** is a single-player industrial RTS built on the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Send a detachment to secure a valley, site factories along the new front and switch every production line to siege units. Destroy the opposing Citadel to win.
 
-[**Download Alpha 8 · ZIP**](https://github.com/cktang88/recoil-engine-rts/archive/refs/heads/builds/alpha-8.zip) · [Launch](#launch) · [First match](#your-first-match) · [Controls](#field-controls) · [Videos](#gameplay-videos) · [Mac setup](docs/macos.md)
+[**Download Alpha 9 · ZIP**](https://github.com/cktang88/recoil-engine-rts/archive/refs/heads/builds/alpha-9.zip) · [Launch](#launch) · [First match](#your-first-match) · [Controls](#field-controls) · [Videos](#gameplay-videos) · [Mac setup](docs/macos.md)
 
 [![Breaker on the deployment screen with all 22 unit portraits](docs/screenshots/roster/inspect.jpg)][machines]
 
@@ -10,35 +10,50 @@
 
 [machines]: https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/main/docs/videos/machines.mp4
 
-**Alpha 8** brings the original twelve units’ worn enamel, dark steel and narrow bands of team color to the ten newer chassis. In close-up, scratches cut through the paint to dark primer and bright metal. From above, look for Pike’s long beam projector, Locust’s open forks and Breaker’s raised artillery mount.
+**Alpha 9** brings ten machines close to the scale of their Zero-K counterparts, with our own armor plates, worn enamel and dark metal joints. Anvil alternates two barrels. Breaker lowers its three-barrel mount into the deck when moving. [Preview a terrain edit](#terrain) to see exactly where a ridge or ramp will go.
 
 Choose **Armada** to field one of every class immediately. Click the lower row of portraits or hold **Shift** and press **1–0** to inspect the redesigned units. **V** hides the interface, dragging rotates the camera and the wheel zooms.
 
 | Pike · fast pursuit tank | Jackal · short-range thermal car |
 | --- | --- |
 | ![Pike](docs/screenshots/roster/pike.jpg) | ![Jackal](docs/screenshots/roster/jackal.jpg) |
-| **Lynx · bipedal raider** | **Locust · four-legged EMP platform** |
+| **Lynx · bipedal raider** | **Locust · six-legged EMP platform** |
 | ![Lynx](docs/screenshots/roster/lynx.jpg) | ![Locust](docs/screenshots/roster/locust.jpg) |
 | **Anvil · heavy assault tank** | **Harrow · braced riot spider** |
 | ![Anvil](docs/screenshots/roster/anvil.jpg) | ![Harrow](docs/screenshots/roster/harrow.jpg) |
-| **Breaker · five-round siege barrage** | **Warden · eight-wheel flak carrier** |
+| **Breaker · five-round siege barrage** | **Warden · tracked flak carrier** |
 | ![Breaker](docs/screenshots/roster/breaker.jpg) | ![Warden](docs/screenshots/roster/warden.jpg) |
-| **Skate · surface skimmer** | **Osprey · twin-rotor gunship** |
+| **Skate · surface skimmer** | **Osprey · four-rotor gunship** |
 | ![Skate](docs/screenshots/roster/skate.jpg) | ![Osprey](docs/screenshots/roster/osprey.jpg) |
 
 The screenshots and [17-second reel][machines] show the models running in Recoil. The reel uses a scripted inspection camera, fixed-rate playback and music from the game. In a match, order Harrow to **Hold**. After two seconds its chassis kneels and the side plates swing down. Send it forward to see the plates open again.
 
 ### Paint and proportions
 
-Pike, Anvil and Lynx in Recoil. The top row shows Alpha 7. The bottom row shows the same chassis in Alpha 8.
+Anvil, Breaker and Harrow in Recoil. Alpha 8 is on the top row and Alpha 9 is below. Each inspection camera fits its subject to the frame. Press **G** in deployment to see the relative sizes.
 
-![Pike, Anvil and Lynx before and after the finish and weapon changes](docs/screenshots/roster/finish.jpg)
+![Anvil, Breaker and Harrow before and after the scale changes](docs/screenshots/roster/finish.jpg)
 
 ### Reading the silhouettes
 
-![The ten distant meshes in Alpha 7 and Alpha 8 from the same angle](docs/screenshots/roster/profiles.png)
+![The ten distant meshes in Alpha 8 and Alpha 9 from the same angle](docs/screenshots/roster/profiles.png)
 
-Each outline shows the distant mesh at rest, scaled to fit its box. In Alpha 8, nine weapons extend about 43–116% farther from their pivots. Breaker keeps its length and gains a wider muzzle. Damage, reload times and range are unchanged. The screenshot below on the left shows all 22 machines at their actual relative sizes.
+These distant meshes share the same viewing angle. Each outline fills its box. The dimensions below use Recoil world units, independent of camera zoom.
+
+| Machine | Zero-K reference | Reference W × H × L | Caldera W × H × L | Footprint in both games |
+| --- | --- | --- | --- | --- |
+| Anvil | Minotaur (formerly Reaper) | 43.9 × 24.6 × 53.1 | 44.6 × 25.3 × 53.7 | 4 × 4 |
+| Breaker | Tremor, stowed | 44.8 × 21.6 × 59.5 | 45.1 × 22.0 × 59.2 | 4 × 4 |
+| Harrow | Crab, unbraced | 63.5 × 47.9 × 61.5 | 63.6 × 47.8 × 61.6 | 4 × 4 |
+| Pike | Blitz | 32.0 × 12.5 × 30.7 | 32.4 × 12.8 × 31.4 | 3 × 3 |
+| Jackal | Scorcher | 30.2 × 16.4 × 40.9 | 30.2 × 16.7 × 41.4 | 2 × 2 |
+| Lynx | Glaive | 19.5 × 28.8 × 10.2 | 19.5 × 28.8 × 10.2 | 2 × 2 |
+| Locust | Venom | 48.8 × 21.6 × 43.8 | 48.8 × 21.7 × 43.8 | 3 × 3 |
+| Warden | Ettin | 39.0 × 41.2 × 53.3 | 39.8 × 41.8 × 52.8 | 3 × 3 |
+| Skate | Scalpel | 32.5 × 22.8 × 43.6 | 32.4 × 22.7 × 43.5 | 3 × 3 |
+| Osprey | Nimbus | 48.8 × 24.4 × 75.5 | 49.8 × 24.4 × 75.3 | 3 × 3 |
+
+The measurements use visible mesh bounds in aligned poses, with Lynx’s arm lowered. A stride, turret turn or raised mount changes those bounds. The reference models come from [Zero-K at 23e1d82](https://github.com/ZeroK-RTS/Zero-K/tree/23e1d82b3912c599d72509a5fa63b11b0b060023/Objects3d). The game ships original geometry. Caldera keeps its own weapon stats and collision volumes.
 
 | Unit scale on Copper Divide | All 22 classes in the strategic view |
 | --- | --- |
@@ -176,11 +191,18 @@ In a skirmish, each line starts on Auto. Click the plan name to cycle through Ba
 
 ## Terrain
 
-The four terrain controls sit above the building cards. Each project spends **60 alloy** and takes **four seconds**. Start within 450 world units of a friendly ground unit or structure. Right-click or press Escape to cancel before committing.
+To build your first embankment, click **Raise** above the building cards and move the pointer over open ground near your Citadel. The grid shows the proposed surface. **Cyan adds soil, amber cuts it away and red means you can’t build there.** Check the height change at the top of the screen, then click to start. A timer marks the work until the ground settles.
 
-- **Raise** and **Lower** reshape the ground by up to 32 units per order. The brush has a 128-unit radius with a smooth edge.
-- **Level** grades the area toward the height you click.
-- **Ramp** joins two elevations. Drag 96 to 512 units across the ground and release. The preview shows both ends.
+| Before | Raise preview |
+| --- | --- |
+| ![Flat ground at Caldera Basin](docs/screenshots/terrain/before.jpg) | ![Cyan wireframe over proposed ridge](docs/screenshots/terrain/preview.jpg) |
+| **Completed embankment** | **Ramp preview** |
+| ![The same ground after raising it by 32 units](docs/screenshots/terrain/after.jpg) | ![Ramp joins the crest to the surrounding ground](docs/screenshots/terrain/ramp.jpg) |
+
+- **Raise** and **Lower** change the ground by up to 32 units per order. The brush has a 128-unit radius with a smooth edge.
+- **Level** grades the area toward the height you click. Pick a point on the surface you want to extend.
+- **Ramp** joins two elevations. Drag from the crest to the low ground and release when the preview looks right. The HUD shows length and endpoint heights. Valid lengths are 96 to 512 units.
+- **Shift** keeps a tool active for another order. **Right-click** or **Esc** cancels the preview. Each accepted order costs **60 alloy** and takes **four seconds**. Start within 450 world units of a friendly ground unit or structure.
 
 The tools change Recoil's heightmap in eight steps. Existing foundations stay protected, and overlapping projects must wait. Brush edits stop at 64 units above or below the starting surface. Slope limits and the per-order height cap can leave a steep cliff impassable. Heavy impacts can also leave craters. A new skirmish resets the terrain.
 
@@ -202,16 +224,16 @@ Build times are for Relay War at full power. In Frontier, a Strider takes 3 seco
 | Lance | Siege crawler. Indirect area fire from behind the line. | 530 | 62 | 145 | 9 s | 43,132 / 12,976 / 3,452 |
 | Tempest | Six-wheel rocket carrier. Six guided rockets per salvo, with the longest reach in the fleet. | 1,420 | 54 | 260 | 15 s | 48,556 / 14,566 / 3,884 |
 | Titan | Superheavy walking platform. Slow twin volleys and a crewed bridge. | 6,800 | 42 | 560 | 27 s | 62,132 / 18,732 / 5,022 |
-| Pike | Pursuit tank. Chase damaged armor with a quick beam. | 510 | 141 | 72 | 5 s | 29,784 / 8,940 / 2,368 |
-| Jackal | Thermal car. Close to short range for four heat pulses. | 395 | 164 | 55 | 4 s | 34,488 / 10,768 / 2,774 |
-| Lynx | Light raider mech. Harass mines in fast groups. | 275 | 152 | 39 | 3 s | 30,280 / 9,151 / 2,487 |
-| Locust | Shock spider. Disable a cluster with EMP. | 650 | 111 | 90 | 6 s | 33,912 / 10,194 / 2,702 |
-| Anvil | Assault tank. Push into a defended lane. | 3,450 | 49 | 255 | 14 s | 28,928 / 8,710 / 2,302 |
-| Harrow | Riot spider. Brace on Hold and lob shells into crowds. | 2,910 | 45 | 295 | 17 s | 54,284 / 16,356 / 4,360 |
-| Breaker | Tracked artillery. Fire a five-round barrage out to 850 units. | 1,870 | 36 | 405 | 22 s | 47,244 / 14,202 / 3,774 |
-| Warden | Flak carrier. Escort armor against Arc and Osprey. | 1,040 | 82 | 140 | 8 s | 50,956 / 15,348 / 4,118 |
-| Skate | Hover skirmisher. Fire a tracking rocket and pull back. | 435 | 127 | 118 | 7 s | 31,796 / 9,594 / 2,572 |
-| Osprey | Heavy gunship. Fly over obstructions and fire sustained bursts. | 1,740 | 113 | 305 | 17 s | 44,024 / 13,211 / 3,492 |
+| Pike | Pursuit tank. Chase damaged armor with a quick beam. | 510 | 141 | 72 | 5 s | 26,976 / 8,104 / 2,164 |
+| Jackal | Thermal car. Close to short range for four heat pulses. | 395 | 164 | 55 | 4 s | 22,448 / 7,202 / 1,826 |
+| Lynx | Light raider mech. Harass mines in fast groups. | 275 | 152 | 39 | 3 s | 30,328 / 9,218 / 2,530 |
+| Locust | Shock spider. Disable a cluster with EMP. | 650 | 111 | 90 | 6 s | 42,464 / 12,850 / 3,405 |
+| Anvil | Assault tank. Push into a defended lane. | 3,450 | 49 | 255 | 14 s | 30,636 / 9,188 / 2,436 |
+| Harrow | Riot spider. Brace on Hold and lob shells into crowds. | 2,910 | 45 | 295 | 17 s | 55,816 / 16,827 / 4,486 |
+| Breaker | Tracked artillery. Fire a five-round barrage out to 850 units. | 1,870 | 36 | 405 | 22 s | 37,340 / 11,222 / 2,984 |
+| Warden | Flak carrier. Escort armor against Arc and Osprey. | 1,040 | 82 | 140 | 8 s | 30,212 / 9,170 / 2,524 |
+| Skate | Hover skirmisher. Fire a tracking rocket and pull back. | 435 | 127 | 118 | 7 s | 27,844 / 8,410 / 2,268 |
+| Osprey | Heavy gunship. Fly over obstructions and fire sustained bursts. | 1,740 | 113 | 305 | 17 s | 39,732 / 11,918 / 3,140 |
 
 **Recon, Armor and Flight** appear after Reinforcements in every factory. Aircraft can attack ground targets but cannot take relays, survey or supply construction. Skate hovers at ground level and can do all three. Warden favors aircraft and deals four times its normal damage against them. Harrow gains 30% damage reduction after two seconds stationary on Hold. The stronger Aegis protection takes precedence while available.
 
@@ -274,13 +296,13 @@ The armor shader combines metallic and roughness maps, a GGX specular response, 
 
 The scene pass extracts bright sources at half resolution before generating a mip chain. It combines narrow highlights, wider halos and horizontal streaks with depth-based ambient occlusion, edge smoothing, haze and deployment depth of field. The interface is drawn afterwards. The material and terrain passes use ordinary Recoil Lua rendering hooks. The engine needs no patches.
 
-All 20 armed mobile units and the Citadel have rotating mounts with independent elevation. The Titan, Strider, Kiln and Bastion also angle their paired guns inward according to target distance, within the limits of the joints. Each round and its flash use the same muzzle. Tempest cycles through twelve launcher ports. Recoil skips rounds when a burst swings outside its firing arc.
+All 20 armed mobile units and the Citadel have rotating mounts with independent elevation. Titan, Strider, Kiln, Warden and Bastion also angle their paired guns inward according to target distance, within the limits of the joints. Each round and its flash use the same muzzle. Tempest cycles through twelve launcher ports. Recoil skips rounds when a burst swings outside its firing arc.
 
-Titan and Bastion recoil one barrel at a time. Lance, the Citadel and all ten Alpha 6 units have independent recoil slides. Each tube snaps back on its own axis, then slows as it reaches its resting position. Strider and Kiln absorb the movement through the firing arm. The muzzle flash, smoke and tracer follow the active port.
+Titan, Bastion, Anvil, Pike, Warden and Breaker recoil one barrel at a time. Lance, the Citadel and the other newer machines have independent recoil slides. Each tube snaps back on its own axis, then slows as it reaches its resting position. Strider and Kiln absorb the movement through the firing arm. The muzzle flash, smoke and tracer follow the active port.
 
 A hit throws cooling sparks from the struck side and briefly heats the plating. A mobile unit shudders away from the contact while its feet stay anchored. EMP hits use a blue flash. These reactions follow damage events and leave aiming, pathfinding and collision unchanged. A ground strike kicks up dust and only shakes nearby units that take splash damage.
 
-Mite, Kiln, Locust and Harrow walk in diagonal pairs. Bastion alternates tripods. Lynx, Strider and Titan use two-link inverse kinematics with opposite knee bends. Their stance follows travel distance and their bodies settle as a foot lands. Walkers kick up dust as individual feet touch down. Tracked units and wheeled carriers leave paired ground marks. Wisp's exhaust follows the animated fans. Badly damaged units vent smoke and throw sparks. Hits, launches, projectile wakes and multi-stage ruptures use original sprites, including 16-frame smoke and fire animations. Rocket smoke drifts with the wind. Destruction briefly lights nearby armor and terrain. A white flash gives way to rising gold and orange flames, with a second burst six frames later. Backlit smoke darkens as the fire cools. Destruction displaces the background for a moment. Debris bounces, cools and leaves a charred patch. The renderer retains up to 40 wreck sites for 25 seconds each, and up to 64 projectile trails.
+Mite, Kiln and Harrow walk in diagonal pairs. Locust and Bastion alternate tripods. Lynx, Strider and Titan use two-link inverse kinematics with opposite knee bends. Their stance follows travel distance and their bodies settle as a foot lands. Walkers kick up dust as individual feet touch down. Tracked units and wheeled carriers leave paired ground marks. Wisp's exhaust follows the animated fans. Badly damaged units vent smoke and throw sparks. Hits, launches, projectile wakes and multi-stage ruptures use original sprites, including 16-frame smoke and fire animations. Rocket smoke drifts with the wind. Destruction briefly lights nearby armor and terrain. A white flash gives way to rising gold and orange flames, with a second burst six frames later. Backlit smoke darkens as the fire cools. Destruction displaces the background for a moment. Debris bounces, cools and leaves a charred patch. The renderer retains up to 40 wreck sites for 25 seconds each, and up to 64 projectile trails.
 
 For a close-up, select a unit and press **F**, then **V**. Orbit with the middle mouse button and press **T** to see an individual volley. Both armies continue to fight.
 
@@ -302,14 +324,14 @@ python3 tools/drive.py
 ```
 
 - `./tests/check.sh` runs the offline suite with Lua 5.1, Python and NumPy. It checks all four maps for relief and connected low-slope routes, plus level ground and spacing at all 176 starting positions. It also covers order handling, capture, victory, terrain edits, unit definitions, effects, economy, locomotion and meshes.
-- The offline suite also runs `tests/roster_ui.lua` against the real HUD with simulated input. It exercises both portrait rows, every production tab and class selection at six screen sizes.
+- The offline suite also runs `tests/roster_ui.lua` against the real HUD with simulated input. It exercises both portrait rows, every production tab and class selection at six screen sizes. It also checks the four terrain tools, invalid placements, cancellation and repeat orders.
 - `./tests/frontier.sh copper corps` and `./tests/frontier.sh rime army` deploy real armies in headless Recoil, issue large selection orders and run 40 simulated seconds. They verify starting counts, both economies, parallel production and zero capture score. The test then destroys one Citadel and checks that the other side wins.
 - `./tests/scale.sh` starts 600 against 600 on a flattened test field, checks a 600-unit order and measures 900 simulation frames as units move, fight and die. One Linux headless run took 24.40 seconds after setup with the Alpha 6 roster (36.9 simulation frames/s). 1,189 units moved and 664 survived. Rendering and map loading are excluded. This result does not predict display frame rate or a full Frontier match.
 - `./tests/navigation.sh` checks Titan and Bastion in headless Recoil against an L-shaped corner, a blocked destination, a wall and an elevated target. The firing tests require actual damage after a change of angle.
 - `./tests/navigation.sh coordination` checks first-volley target splitting, reload movement against a Hold control, mixed-speed group arrival, independent aircraft, Strike and Recall. The offline suite also checks hull spacing, shields, EMP, command priority, reservation expiry and recycled IDs.
-- `./tests/rigs.sh` runs an instrumented, temporary copy of the game in headless Recoil on Linux. It checks independent barrel travel and recovery, measures muzzle, flash and projectile alignment across side and rear targets, tests foot contact through 80 frames of straight travel on level ground, and checks a terrain edit and reset. Walking tests do not establish adaptive foot placement on slopes.
-- `python3 tools/silhouettes.py outlines.png` draws the ten distant meshes at 40° elevation and 54° azimuth using NumPy and Pillow. For the comparison sheet, pass a directory of the Alpha 7 S3Os as the last argument. The script reports intersection over union of the filled silhouettes.
-- `python3 tests/geometry.py` uses NumPy to inspect all 27 articulated models. It checks per-piece bounds, paint boundaries, normals, indices, parent joints, muzzle markers against visible barrel rims, Harrow skirt clearance and triangle budgets.
+- `./tests/rigs.sh` runs an instrumented, temporary copy of the game in headless Recoil on Linux. It checks independent barrel travel and recovery, measures muzzle, flash and projectile alignment across side and rear targets, tests foot contact through 80 frames of straight travel on level ground, checks Breaker in transit and deployed, and measures a barrage crater, a terrain edit and a reset. Walking tests do not establish adaptive foot placement on slopes.
+- `python3 tools/silhouettes.py outlines.png` draws the ten distant meshes at 40° elevation and 54° azimuth using NumPy and Pillow. For the comparison sheet, pass a directory of the Alpha 8 S3Os as the last argument. The script reports intersection over union of the filled silhouettes.
+- `python3 tests/geometry.py` uses NumPy to inspect all 27 articulated models. It checks all ten reference dimensions, per-piece bounds, paint boundaries, normals, indices, parent joints, muzzle markers against visible barrel rims, Harrow skirt clearance and triangle budgets.
 - `lua5.1 tests/industry.lua` exercises the synced economy and order handler with a stationary test world. It checks site ownership, construction damage, income, shortages, rally orders, refunds, blocked exits, fleet capacity and restart.
 - `lua5.1 tests/gait.lua` checks biped foot height, planted foot angles, stance speed and settling at rest on level ground.
 - `./tests/skirmish.sh` runs an accelerated Linux match in the actual headless engine with both armies automated. Close other copies first. It requires deployment, all three structures and both Citadel and factory output on each side, capture, combat and a winner within 30 simulated minutes. The standard Armada test checks combat activity for all 22 classes. A short match can end before a fragile unit deals damage, which fails the coverage check even when a side wins. Run `./tests/skirmish.sh patrol` and `./tests/skirmish.sh legion` for the other openings. The default map is Needle Pass. Use `./tests/skirmish.sh armada caldera` to test Caldera Basin. The test tolerates Recoil's known headless groundFX atlas diagnostic. The graphical run is a separate check.
@@ -322,20 +344,22 @@ This release covers four local skirmish maps, two modes, one shared roster and a
 
 ## Credits and visual research
 
-The ten redesigned chassis, articulated parts, hull textures and portraits are original. The [Zero-K roster](https://zero-k.info/mediawiki/Units) and [CRD’s BAR unit guide](https://www.crdhq.com/articles/bar-unit-guide) helped distinguish raiders, assault vehicles, skirmishers and their escorts. See [Mechabellum’s gameplay clips](https://store.steampowered.com/app/669330/Mechabellum/) for the comparison of large and small machines in formation. [Zero-K gameplay images](https://github.com/ZeroK-RTS/Zero-K-Artwork/tree/master/Steam/screens) and [BAR website footage](https://github.com/beyond-all-reason/Website-Assets/blob/45b6740cc09031ce73682cd9336e9c667e6e11e7/a_guide-mex2sharp.webm) provided in-engine scale references.
+The ten redesigned chassis, articulated parts, hull textures and portraits are original. We reviewed [Zero-K’s Steam screenshots and gameplay trailers](https://store.steampowered.com/app/334920/ZeroK/) and viewed its models in a separate Recoil test scene. For moving parts we checked the [dual mount](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/scripts/tankassault.lua), [Tremor deployment](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/scripts/tankheavyarty.lua) and [Crab bracing](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/scripts/spidercrabe.lua).
+
+ The [Zero-K roster](https://zero-k.info/mediawiki/Units) and [CRD’s BAR unit guide](https://www.crdhq.com/articles/bar-unit-guide) helped distinguish raiders, assault vehicles, skirmishers and their escorts. See [Mechabellum’s gameplay clips](https://store.steampowered.com/app/669330/Mechabellum/) for the comparison of large and small machines in formation. [Zero-K gameplay images](https://github.com/ZeroK-RTS/Zero-K-Artwork/tree/master/Steam/screens) and [BAR website footage](https://github.com/beyond-all-reason/Website-Assets/blob/45b6740cc09031ce73682cd9336e9c667e6e11e7/a_guide-mex2sharp.webm) provided in-engine scale references.
 
 | Machine | Role reference | What to look for in Caldera |
 | --- | --- | --- |
-| Pike | Zero-K · [Blitz](https://zero-k.info/mediawiki/Blitz) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/tankheavyraid.lua) | A long, narrow tracked chassis with an offset sight. Pike uses a beam and leaves EMP to Locust. |
-| Jackal | Zero-K · [Scorcher](https://zero-k.info/mediawiki/Scorcher) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/vehraid.lua) | Four exposed tires, an open frame and an oversized thermal projector. |
-| Lynx | Zero-K · [Glaive](https://zero-k.info/mediawiki/Glaive) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/cloakraid.lua) | An asymmetric runner with swept shoulders and a compact counterweight arm. |
-| Locust | Zero-K · [Venom](https://zero-k.info/mediawiki/Venom) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/spideremp.lua) | A forked emitter and high, lightly built legs leave open space under the hull. |
-| Anvil | Zero-K · [Minotaur](https://zero-k.info/mediawiki/Minotaur) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/tankassault.lua) | A wide tapered turret above continuous side armor. |
-| Harrow | Zero-K · [Crab](https://zero-k.info/mediawiki/Crab) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/spidercrabe.lua) | Large folding armor plates cover the flanks when the chassis braces. |
-| Breaker | BAR · [Tremor](https://www.beyondallreason.info/unit/cortrem) · [source](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/fe6f4c6fe53936eb96d0a42d4f16b678690e6a75/units/CorVehicles/T2/cortrem.lua) | An elevated rear carriage and wide supports leave the front deck visible. |
-| Warden | BAR · [Shredder](https://www.beyondallreason.info/unit/armyork) · [source](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/fe6f4c6fe53936eb96d0a42d4f16b678690e6a75/units/ArmVehicles/T2/armyork.lua) | A tall rectangular sensor array and an offset cab distinguish the flak truck from artillery. |
-| Skate | Zero-K · [Scalpel](https://zero-k.info/mediawiki/Scalpel) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/hoverskirm.lua) | A raised rack above a broad skirt and two recessed lift fans. |
-| Osprey | Zero-K · [Nimbus](https://zero-k.info/mediawiki/Nimbus) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/gunshipheavyskirm.lua) | A pale cockpit pod, two lift nacelles and a twin-boom tail. |
+| Pike | Zero-K · [Blitz](https://zero-k.info/mediawiki/Blitz) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/tankheavyraid.lua) | A compact, low deck with twin beam emitters between the tracks. |
+| Jackal | Zero-K · [Scorcher](https://zero-k.info/mediawiki/Scorcher) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/vehraid.lua) | Four exposed wheels and an offset thermal projector. |
+| Lynx | Zero-K · [Glaive](https://zero-k.info/mediawiki/Glaive) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/cloakraid.lua) | A narrow runner carrying its firing arm low between bursts. |
+| Locust | Zero-K · [Venom](https://zero-k.info/mediawiki/Venom) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/spideremp.lua) | A tall emitter above a light six-legged frame. |
+| Anvil | Zero-K · [Minotaur](https://zero-k.info/mediawiki/Minotaur) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/tankassault.lua) | Two parallel barrels on a compact rear turret above sloped armor. |
+| Harrow | Zero-K · [Crab](https://zero-k.info/mediawiki/Crab) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/spidercrabe.lua) | Four armored legs and folding side plates under a raised turret. |
+| Breaker | Zero-K · [Tremor](https://zero-k.info/mediawiki/Tremor) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/tankheavyarty.lua) | Three retractable barrels above a recessed deck between split tracks. |
+| Warden | Zero-K · [Ettin](https://zero-k.info/mediawiki/Ettin) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/tankaa.lua) | Two flak pods on a high rotating mount over wide tracks. |
+| Skate | Zero-K · [Scalpel](https://zero-k.info/mediawiki/Scalpel) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/hoverskirm.lua) | A raised rack behind an open prow. |
+| Osprey | Zero-K · [Nimbus](https://zero-k.info/mediawiki/Nimbus) · [source](https://github.com/ZeroK-RTS/Zero-K/blob/23e1d82b3912c599d72509a5fa63b11b0b060023/units/gunshipheavyskirm.lua) | Four lift ducts on a long central fuselage. |
 
 The armor shader uses [BAR’s public-domain BRDF lookup texture](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/fe6f4c6fe53936eb96d0a42d4f16b678690e6a75/modelmaterials_gl4/brdf_0.png) to compute how rough surfaces reflect the environment. [The file manifest](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/fe6f4c6fe53936eb96d0a42d4f16b678690e6a75/.github/file-license-assignments.json) identifies this file as [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Recoil also uses six [CC0 ground scar textures from BAR](https://github.com/beyond-all-reason/Beyond-All-Reason/tree/fe6f4c6fe53936eb96d0a42d4f16b678690e6a75/bitmaps/scars), copied unchanged as `bitmaps/scars/scar1.bmp` through `scar6.bmp`. There are no Zero-K or BAR unit meshes in this build.
 

@@ -25,8 +25,8 @@ def silhouette(directory, name, rest, width=144):
         n, count, table, nv, vs, _, _, ni, ix, _, x, y, z = unpack_from('<10i3f', data, ptr)
         label = data[n:data.index(b'\0', n)].decode()
         origin = origin + basis @ [x,y,z]
-        if label == 'pitch' and name == 'breaker':
-            c,s = cos(rest),sin(rest)
+        if label == 'pitch' and name in rest:
+            c,s = cos(rest[name]),sin(rest[name])
             basis = basis @ [[1,0,0],[0,c,-s],[0,s,c]]
         if label.startswith('far_'):
             v = np.frombuffer(data, '<f4', nv*8, vs).reshape(-1,8)[:,:3]
@@ -51,8 +51,8 @@ def silhouette(directory, name, rest, width=144):
 
 
 def sheet(path, prior=None):
-    old = (Path(prior), -.46) if prior else None
-    images = [(ROOT/'objects3d', -.46)]
+    old = (Path(prior), {'breaker':-.46}) if prior else None
+    images = [(ROOT/'objects3d', {'breaker':-.16, 'lynx':1.18})]
     if old:
         images.insert(0,old)
     rows = 2*len(images)
@@ -72,7 +72,7 @@ def sheet(path, prior=None):
             y = 90+group*(162*len(images)+52)+r*162
             if column == 0:
                 draw.line((38,y-13,1132,y-13),'#30414a')
-                label(40,y+71,'ALPHA 7' if directory==prior else 'ALPHA 8',27,
+                label(40,y+71,'ALPHA 8' if directory==prior else 'ALPHA 9',27,
                       '#aab6c1' if r==0 and old else '#5edce8')
             outline = silhouette(directory,name,angle)
             outlines[name] = np.array(outline)>127

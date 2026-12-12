@@ -16,8 +16,7 @@ local function check(kind,speed,n,height,y1,r1,y2,r2,front,rear)
     if n==4 and row==0 then row=-1 end
     local yaw=(i%2==0 and 1 or -1)*(math.pi/2-row*(row>0 and front or rear))
     local function point(y,r) return {offset={r*math.sin(yaw),y,r*math.cos(yaw)}} end
-    if kind=="locust" and row<0 then y1,r1,y2,r2=4.53,7.41,-10.42,6.71 end
-    points['shin'..i]=point(y1,row==0 and 15 or r1)
+    points['shin'..i]=point(y1,kind=="bastion" and row==0 and 15 or r1)
     points['foot'..i]=point(y2,r2)
   end
   local thread,bob,step=nil,0,0
@@ -93,5 +92,5 @@ end
 check("mite",176,4,3.24,2.88,4.37,-6.12,3.13,.68,.82)
 check("kiln",78,4,6.79,3.66,11.84,-10.45,5.17,.67,.76)
 check("bastion",54,6,15.6,3,14,-18.6,4.1,.79,.79)
-check("harrow",45,4,9.3,5.27,14.15,-14.57,6.79,.89,.69)
-check("locust",111,4,5.89,6.19,6.32,-12.08,5.23,.62,.98)
+check("harrow",45,4,9.3,5.27,14.15,-14.57,6.79,.48,.48)
+check("locust",111,6,8.65,4.8,9.05,-13.45,9.3,.80,.80)

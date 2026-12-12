@@ -62,7 +62,7 @@ def lamp(m,p,w):
             m.box((s*w*.35,0,.4),(.097*w,.144*w,.26),GOLD,0)
 
 
-def tip(slide,z,r,glow=False):
+def tip(slide,z,r,glow=False,suffix=""):
     """Anchor a recessed emitter lens and the visible lip at all three LODs."""
     # The retaining collar is open. A capped disc here would hide the
     # recessed face and reflect the sky as a solid bright plug.
@@ -74,15 +74,8 @@ def tip(slide,z,r,glow=False):
     if glow:
         slide.disc((0,0,z-r*.262),r*.55,.036*r,GLOW,'z',24,bevel=0)
         slide.disc((0,0,z-r*.234),r*.23,.034*r,LIGHT,'z',16,bevel=0)
-    # The simplifier needs the inner circumference too on the widest emitters.
-    if r*.96>4:
-        ring=[i for i,v in enumerate(slide.verts)
-              if v[2]>z-.002 and v[0]*v[0]+v[1]*v[1]<16]
-        for axis in (0,1):
-            slide.lod_anchors.extend((min(ring,key=lambda i:slide.verts[i][axis]),
-                                      max(ring,key=lambda i:slide.verts[i][axis])))
     anchor_rim(slide)
-    slide.child("muzzle",(0,0,z+.09))
+    slide.child("muzzle"+suffix,(0,0,z+.09))
 
 
 def access(m,w,d,paint=WHITE,handle=True):
@@ -118,409 +111,293 @@ def journal(m,z,r,w,mat=GRAY):
                .057*r,.11*w,STEEL,'z',6,bevel=0)
 
 
-def anvil():
-    """Low chevron armor. The shallow gun slot divides two continuous cheek plates."""
-    m=Surface()
-    shell(m,[(0,10,-30,15,4,2),(0,10,-24,22,7,4),
-             (0,10,19,23,7,4),(0,10,34,10,3,1.6)],DARK)
-    shell(m,[(0,15,-32,20,1.7,1),(0,15,-22,26,2.6,1.4),
-             (0,15,17,26,2.6,1.8),(0,13,29,22,2.3,1.8),
-             (0,11,35,11,1.8,1.2)],ARMOR)
-    # Side skirts taper at both ends over the continuous running gear.
-    for s in SIDES:
-        crawler(m,s,19.6,0,11,61,5.65,8)
-        shell(m,[(s*24,11,-30,1,2,.71),(s*25,11,-22,4.61,7,2.75),
-                 (s*25,11,16,4.61,7,2.75),(s*24,11,26,2.73,5,1.71)],BLACK)
-        for z1,z2 in [(-26,-10),(-9.66,5.66),(6,22)]:
-            shell(m,[(s*27.12,10.92,z1,2.61,5.21,1.1),
-                     (s*27.23,10.81,z1+2,3.32,6.47,2.39),
-                     (s*27.23,10.81,z2-1.1,3.32,6.47,2.39),
-                     (s*27.12,10.92,z2,2.61,5.21,1.1)],NAVY)
-            with frame(m,(s*30.39,10.81,(z1+z2)*.5),(0,0,-s*pi/2)):
-                if z1<0 and z2>0:
-                    louvres(m,7.12,12.41,10)
-                else:
-                    access(m,7.48,11.81,GRAY,False)
-            m.disc((s*30.51,11,z1+1.41),.89,.56,DARK,'x',12,bevel=0)
-            m.disc((s*30.74,11,z1+1.41),.61,.37,STEEL,'x',6,bevel=0)
-        # Glacis overhangs both tracks, presenting a broad armored beak.
-        shell(m,[(s*19,15,-30,6,1.61,.74),(s*20,15.86,-18,7.55,2.65,1.21),
-                 (s*20,15.86,13,7.55,2.65,1.21),(s*19,13.36,28,7.6,2.61,1.37),
-                 (s*18.1,12.41,32,6.28,2.39,1.22)],TEAM)
-        with frame(m,(s*20.01,18.63,2.91)):
-            access(m,11.77,19.04,GRAY,False)
-        with frame(m,(s*19.85,17.16,20.86),(.167,-s*.062,0)):
-            access(m,11.8,14.67,WHITE,False)
-            if s==1:
-                m.serial(0,1.16,-1.54,'17',.78)
-            else:
-                with frame(m,(0,1.03,-1.54)):
-                    louvres(m,8.41,6.96,8)
-            for z in (3.46,4.73):
-                m.box((0,1.04,z),(9.71,.14,.68),TEAM,0)
-        with frame(m,(s*19.17,11.67,32.03),(.03,-s*.09,0)):
-            lamp(m,(0,0,0),8.13)
-        # Two wide intersecting planes leave an optically dark recess between them.
-        shell(m,[(s*7.36,16.46,13,7.33,2.52,1.12),
-                 (s*7.36,15.08,23,7.33,2.51,1.12),
-                 (s*7.2,11.77,34,7.17,2.29,1.21),
-                 (s*5.86,10.6,36.21,5.71,1.49,.79)],NAVY)
-        with frame(m,(s*6.01,18.41,18.82),(.134,0,0)):
-            louvres(m,10.87,8.71,8)
-        with frame(m,(s*9.91,16.02,27.96),(.306,-s*.19,0)):
-            m.box((0,0,0),(5.81,1.25,7.61),ARMOR,.15)
-            m.box((0,.52,1.93),(4.45,1,2.71),BLACK,.16)
-            m.box((0,1,2.24),(3.72,.41,1.82),GLOW,.09)
-        with frame(m,(s*6.16,9.13,36.12)):
-            m.tube([(-1.4,0,-1),(-1.4,-.2,1.16),(-.96,-1.92,1.16),
-                    (.96,-1.92,1.16),(1.4,-.2,1.16),(1.4,0,-1)],.39,GOLD,10)
-        with frame(m,(s*17.52,18,-25.7),(-.13,0,0)):
-            m.vents(0,0,0,12.57,8.69,8)
-        with frame(m,(s*11,12,-30),(0,pi,0)):
-            m.grille(0,0,.25,15,5.33,11)
-            m.box((3,2.77,.91),(6,.65,.65),RED,.11)
-    t=turntable(m,19.9,-3,16.82)
-    t.box((0,3.8,-5),(40,6.71,31),DARK,.21,slope=.85)
-    t.box((0,5.74,-16.07),(35.81,6.82,13.76),NAVY,.17,lean=.8)
-    # Secondary castings sit under the turret perimeter to expose a shadow seam.
-    for s in SIDES:
-        shell(t,[(s*14,5,-20,4.8,2,1.47),(s*14.76,5,-11,10.21,4.72,3.4),
-                 (s*13.23,5,3,9.59,4.33,3.24),(s*8.72,3.77,19,3.68,1.56,.71)],DARK)
-        shell(t,[(s*13,7.45,-18,6.84,3.23,1.45),(s*14.71,7.42,-11,11.46,4.36,3.5),
-                 (s*13.71,6.61,3,10.93,4.51,3.63),
-                 (s*9.32,4.92,17,4.21,2.46,1.68),(s*8,4.12,21,2.81,1.24,.74)],TEAM)
-        # A solid sloped shoulder, heavy recessed applique and single recovery eye.
-        shell(t,[(s*10.81,10.21,-12,6.12,1.66,1.2),
-                 (s*12.62,9.12,1,7.04,2.49,1.84),
-                 (s*8.71,6.79,14,2.64,1.37,.78)],GRAY)
-        with frame(t,(s*11.86,10.6,6.14),(.23,-s*.266,0)):
-            access(t,9.46,13.41)
-            for x in SIDES:
-                t.box((x*2.96,.94,-2.06),(.36,.26,4.13),ARMOR,.055)
-            t.box((0,.92,4.53),(6.81,.18,.54),TEAM,.04)
-        with frame(t,(s*19.66,11.05,-5.92),(.031,s*.14,-s*.22)):
-            louvres(t,5.42,10.34,10)
-        with frame(t,(s*19.78,8.39,7.5),(.02,-s*.54,-s*.36)):
-            t.box((0,0,0),(1.4,2.04,6.22),ARMOR,.11)
-            t.tube([(0,.16,-2),(0,1.84,-1.61),(0,1.84,1.61),(0,.16,2)],.31,STEEL,10)
-        with frame(t,(s*8.67,5.58,-22.41),(0,pi,0)):
-            t.grille(0,0,.54,13.76,3.36,11)
-        t.tube([(s*13.5,7,-21.65),(s*13.5,7,-25.58),
-                (s*13.5,3.1,-25.58),(s*13.5,3.1,-21.65)],.24,ARMOR,8)
-    # Crew hatch, panoramic sight and offset radio whip indicate crew scale.
-    t.disc((-9.92,11.6,-5.88),4.48,.85,DARK,n=32)
-    t.disc((-9.92,12.09,-5.88),3.96,.52,WHITE,n=32)
-    t.tube([(-11,12.25,-5),(-11,12.96,-5),(-8.74,12.96,-5),
-            (-8.74,12.25,-5)],.2,STEEL,8)
-    t.disc((10,11.44,-6.15),3.44,.94,DARK,n=24)
-    t.box((10,12.42,-5.42),(6.64,2.85,5.46),BLACK,.18)
-    t.box((10,12.7,-3.01),(5.81,1.52,1.33),GLOW,.15)
-    t.box((10,13.66,-5.46),(6.95,1.14,6.34),WHITE,.16)
-    t.strut((-14.21,8,-16.62),(-14.81,17.1,-18.26),.29,STEEL,.32,10,brace=True)
-    p=t.child("pitch",(0,5.36,8))
-    p.loft([(0,0,-4,4,4),(0,0,3,6.35,6.17),(0,0,12,5.72,5.51),
-            (0,0,19,5.65,4.55),(0,0,27,4.22,4.35)],ARMOR,28,.44)
-    with frame(p,(0,5.59,11),(.11,0,0)):
-        louvres(p,7.74,11.52,9)
-    for k in SIDES:
-        with frame(p,(5.27*k,.38,18.33),(0,-k*.092,-k*pi/2)):
-            access(p,5.21,14,WHITE,False)
-        p.strut((2.31*k,4.46,15),(2.12*k,3.87,26.4),.26,STEEL,n=10)
-    journal(p,27.06,5.03,3.24)
-    flange(p,29.56,4.51,2.35,BLACK,28)
-    slide=p.child("slide",(0,0,0))
-    lathe(slide,[(3.89,27),(3.76,33),(3.64,44),(3.58,53)],DARK,32)
-    for j in range(12):
-        a=tau*j/12
-        slide.strut((3.78*cos(a),3.78*sin(a),31),(3.56*cos(a),3.56*sin(a),49),.25,ARMOR,n=8)
-    journal(slide,34.11,4.21,2.25,STEEL)
-    journal(slide,47.76,4.24,2.43)
-    shell(slide,[(0,0,48,4.11,4.12,1.67),(0,0,51,6.21,5.84,1.59),
-                 (0,0,61,5.56,5.47,1.54)],ARMOR)
-    for k in SIDES:
-        with frame(slide,(k*5.89,0,55.61),(0,-k*.064,-k*pi/2)):
-            slide.box((0,0,0),(7.71,.5,9.61),GRAY,.11)
-            for z in (-2.91,0,2.91):
-                slide.box((0,.24,z),(6.56,.31,1.86),BLACK,.06,(0,.21,0))
-    flange(slide,61.73,5.49,2.22,BLACK,28)
-    tip(slide,64.46,4.98)
-    return m
-
-
-def breaker():
-    """Rear-pivot siege carriage with an open cradle and paired recuperators."""
-    m=Surface()
-    # The drive runs under a long flat service deck. Keep the top of the deck
-    # below the swing of the breech even as the mount traverses a full circle.
-    shell(m,[(0,11,-39,16,4,2),(0,11,-29,21,7,3),
-             (0,11,17,22,6,3),(0,9.5,35,14,4,2)],DARK)
-    shell(m,[(0,16,-39,17,2,1),(0,17,-29,23,2,1),
-             (0,17,18,23,2,1),(0,13,35,14,2,1)],ARMOR)
-    for s in SIDES:
-        x=s*25
+def shoulder(m,x,z,width,length,rise,paint):
+    """Displace a single ceramic shield along the arc of a drive housing."""
+    with frame(m,(x,rise,z)):
+        m.box((0,-.13,0),(width,.56,length),BLACK,.12)
+        m.box((0,.12,0),(width*.975,.5,length*.97),paint,.11)
         for k in SIDES:
-            # Short bogies allow a cut-through between the drive modules.
-            z=20*k
-            crawler(m,s,25,z,14,37,6.13,5)
-            with frame(m,(x,0,z),(0,pi if k<0 else 0,0)):
-                shell(m,[(0,15.2,-17,7.33,1.14,.75),(0,16,-12,8.38,2.12,.93),
-                         (0,16,12,8.31,2.12,.93),(0,13.61,19,7.51,1.11,.65)],NAVY)
-                if k<0:
-                    m.vents(0,18.13,4,10.74,12,13)
-                    m.box((0,14.23,18.92),(9.74,.62,.49),RED,.09)
+            m.disc((k*width*.39,.39,length*.37),width*.027,.15,ARMOR,n=8,bevel=0)
+
+
+def paired(p,spacing,front,length,bore,laser=False):
+    """A pair of independent animated emitters, each with a centered local rim."""
+    for i,k in enumerate(SIDES):
+        suffix=str(i+1) if i else ""
+        root=(k*spacing,0,0)
+        with frame(p,root):
+            flange(p,front*.5,1.32*bore,front,DARK,24)
+            journal(p,front-1.12*bore,1.57*bore,bore,GRAY)
+            flange(p,front-.33*bore,1.37*bore,.54*bore,STEEL,24)
+        tube=p.child("slide"+suffix,root)
+        lathe(tube,[(bore*1.09,front-2*bore),(bore*1.07,front+2*bore),
+                    (bore*.96,length-2*bore),(bore*.96,length-.67*bore)],ARMOR,28)
+        # Machined flats and the longer rail reinforcement on the beam chassis.
+        for j in range(8):
+            a=tau*j/8
+            tube.strut((1.06*bore*sin(a),1.06*bore*cos(a),front+.26*bore),
+                       (.99*bore*sin(a),.99*bore*cos(a),length-3.68*bore),.11*bore,DARK,n=8)
+        journal(tube,front+2.07*bore,1.19*bore,.84*bore,STEEL)
+        journal(tube,length-3.56*bore,1.22*bore,.74*bore,GRAY)
+        with frame(tube,(0,0,length-2.03*bore)):
+            tube.box((0,0,0),(2.58*bore,2.34*bore,2.89*bore),ARMOR,.19)
+            for side in SIDES:
+                with frame(tube,(side*bore*1.28,0,0),(0,0,-side*pi/2)):
+                    tube.box((0,0,0),(1.51*bore,.16*bore,2.25*bore),GRAY,.1)
+                    for z in (-.71,0,.71):
+                        tube.box((0,bore*.09,z*bore),(1.24*bore,.13*bore,.42*bore),
+                                 BLACK,0,(0,.21,0))
+        tip(tube,length,bore*1.13,laser,suffix)
+
+
+def anvil():
+    """Raised glacis and widely spaced twin slides above deep side skirts."""
+    m=Surface()
+    # The center of the hull slopes from the turret ring to a narrow bumper.
+    shell(m,[(0,7.14,-24.4,9.52,4.77,2.78),(0,8.33,-20,13.11,6.11,3.21),
+             (0,8.7,8,12.73,5.75,2.36),(0,8.21,18,11.94,4.11,2.12),
+             (0,9.36,26,9.12,1.05,.66)],DARK)
+    shell(m,[(0,12.5,-22.81,9.34,1.71,.81),(0,13.18,-17,11.64,2.77,1.63),
+             (0,13.32,4,11.27,2.46,1.61),(0,11.22,20.63,9.16,1.71,.96),
+             (0,10.79,25.74,6.1,.71,.41)],NAVY)
+    with frame(m,(0,13.84,14.27),(.192,0,0)):
+        louvres(m,13.81,10.41,10)
+        m.box((0,.82,0),(.66,.54,10.63),DARK,0)
+    with frame(m,(0,0,-24.38),(0,pi,0)):
+        m.grille(0,8,.14,13.42,5.61,11)
+    for s in SIDES:
+        x=s*16.5
+        crawler(m,s,16.5,-1,8.5,45.52,4.24,8)
+        # Floating side shields are articulated visually by dark expansion joints.
+        shell(m,[(x,10.23,-24.96,3.67,1.44,.72),(x,10.41,-19,5.31,2.36,1.4),
+                 (x,10.41,16,5.31,2.36,1.4),(x,9.34,23.26,4.47,1.45,.91)],TEAM)
+        with frame(m,(x,12.81,-13.17)):
+            louvres(m,7.61,10.77,10)
+        shoulder(m,x,1.31,7.87,15.13,12.82,GRAY)
+        with frame(m,(x,12.88,13.51)):
+            access(m,8.1,8.51,WHITE,False)
+            if s>0:
+                m.serial(0,.91,0,'17',.69)
+            else:
+                m.vents(0,.91,0,5.84,5.16,6)
+        lamp(m,(x,9.36,23.14),6.38)
+        for z in (-13.11,-.62,11.87):
+            with frame(m,(s*20.12,7.47,z),(0,s*pi/2,0)):
+                m.box((0,0,0),(12.39,7.46,1.31),BLACK,.09)
+                m.box((0,.22,.59),(12.13,6.81,1.24),ARMOR,.13)
+                if z<0 and z>-10:
+                    m.grille(0,.18,1.29,10.21,4.37,8)
                 else:
-                    lamp(m,(0,13.56,19),9)
-            with frame(m,(s*32,8.47,z),(0,s*pi/2,0)):
-                m.box((0,0,0),(26,9.27,2.41),ARMOR,.13)
-                m.box((0,0,1.21),(23.38,7.63,1.03),DARK,.12)
-                m.ram((-8,1.73,1.72),(8,-1.73,1.72),1.26)
-                for dx in SIDES:
-                    m.disc((8*dx,-1.73*dx,2.32),2.11,1.73,GRAY,'z',16)
-                    m.disc((8*dx,-1.73*dx,3.18),1.12,.81,STEEL,'z',12)
-        with frame(m,(s*28.3,18.33,20)):
-            access(m,8.12,20,WHITE)
-            m.box((0,.77,5.81),(6.74,.23,1.61),TEAM,0)
-        with frame(m,(s*27.51,18.21,5.86)):
-            louvres(m,9.75,6.85,7)
-        # Stowed arm and anchor shoe fold rearward clear of the tracks.
-        with frame(m,(s*32,11,-1),(0,-s*.16,0)):
-            m.box((0,1,-12),(6.52,5.6,29),ARMOR,.19)
-            with frame(m,(0,3.91,-13.66)):
-                access(m,5.21,18,GRAY,False)
-                m.box((0,.51,6.61),(4.11,.15,1.62),GOLD,0)
-            m.disc((.9*s,1,0),4.82,7,GRAY,'x',22)
-            m.disc((4.53*s,1,0),3.36,.9,NAVY,'x',18)
-            m.disc((5.05*s,1,0),1.63,.54,STEEL,'x',16)
-            m.ram((3.37*s,1.41,-4),(3.37*s,-1.33,-27),1.29)
-            shell(m,[(0,-3,-42,4.39,3.44,1.41),(0,-2,-38,4.29,3.44,1.41),
-                     (0,1,-28,3.21,3.42,1.41),(0,1,-25,3.21,3.42,1.41)],NAVY)
-            with frame(m,(0,-1.61,-41),(.31,0,0)):
-                m.box((0,0,0),(11.62,14.72,2.29),DARK,.12)
-                for dx in (-4.2,0,4.2):
-                    m.box((dx,0,.84),(1.12,14.14,2.14),GRAY,.07)
-        with frame(m,(9.42*s,10.61,-39),(0,pi,0)):
-            m.grille(0,0,0,12.1,6.11,11)
-    # Offset operator compartment on the starboard bow opposite the power unit.
-    with frame(m,(12.74,17,24)):
-        shell(m,[(0,4,-14,8.32,5.93,2),(0,5,-9,10.39,7.22,2.83),
-                 (0,4.21,5,10.39,6.91,2),(0,2,12,9.32,5,2)],TEAM)
-        with frame(m,(0,7.51,8.61),(-.52,0,0)):
-            m.box((0,0,0),(19,4.37,5.83),BLACK,.14)
-            m.box((0,.12,2.91),(17.4,3.19,.77),GLOW,.19)
-            for i in SIDES:
-                m.box((4.82*i,0,3.45),(.54,4.21,.47),ARMOR,0)
-        m.box((0,11.95,-3),(19,1.21,18),WHITE,.14,(.079,0,0))
-        m.disc((1.67,12.54,-4.72),4.23,1.01,ARMOR,n=24)
-        m.disc((1.67,13.11,-4.72),3.51,.35,NAVY,n=20)
-        m.serial(1.67,13.4,-4.72,'04',.58)
-        with frame(m,(-4.52,12.72,-4.72),(.06,0,0)):
-            louvres(m,3.89,8.66,8)
-        with frame(m,(0,1.92,11.83)):
-            m.grille(0,0,0,16.86,4,13)
-        m.strut((-6,12.51,-8),(-6,19.12,-10),.23,STEEL,.46,8,brace=True)
-        with frame(m,(10,4,0),(0,pi/2,0)):
-            for dz in (-4,4):
-                m.strut((dz,-3.41,1.74),(dz,8.1,1.74),.27,GOLD,n=8)
-            for dy in (-3,-.4,2.2,4.8,7.4):
-                m.strut((-4,dy,1.74),(4,dy,1.74),.25,GRAY,n=8)
-    with frame(m,(-14.61,17.89,22.5)):
-        m.box((0,1,0),(22.44,7.51,28.67),NAVY,.1)
-        m.vents(0,4.92,.11,18.24,22,13)
-        m.grille(0,.72,14.36,16.61,4.22,14)
-        for s in SIDES:
-            m.strut((s*8.41,4.9,-11.78),(s*8.41,4.9,11.78),.33,GRAY,n=10)
-    t=turntable(m,20.5,-14,19.64)
-    t.disc((0,1.5,0),18.21,3.1,GRAY,n=40)
-    t.disc((0,3,0),16.81,1.8,ARMOR,n=40)
+                    m.box((0,.52,1.31),(10.34,4.27,.32),GRAY,.11)
+                    for k in SIDES:
+                        m.disc((k*4.16,.29,1.54),.35,.32,STEEL,'z',8,bevel=0)
+        # The angled shoulders converge on the prow while leaving the
+        # darker center well exposed beneath the paired emitters.
+        shell(m,[(s*10.71,12.17,-18,2.36,1.82,.66),
+                 (s*10.44,13.2,-8,3.32,2.74,1.51),
+                 (s*9.41,12.6,7,3.74,2.46,1.54),
+                 (s*8.34,10.22,22.58,3.62,1.84,.76),
+                 (s*7.68,9.84,25.13,2.81,.78,.41)],TEAM)
+        with frame(m,(9.18*s,14.14,11.32),(.19,-s*.11,0)):
+            access(m,4.82,12.73)
+        m.tube([(5.63*s,8.71,23),(5.63*s,7.26,25.74),
+                (7.17*s,7.26,25.74),(7.17*s,8.71,23)],.28,GOLD,8)
+        m.box((x,10.51,-24.81),(4.4,.41,.61),RED,.04)
+    t=turntable(m,16,-10,8.47)
+    t.disc((0,1.16,0),8.86,1.99,ARMOR,n=30)
+    t.loft([(0,3.21,-10.11,4.71,2.44),(0,3.88,-7.11,8.46,3.94),
+            (0,4.14,-1.1,9.28,3.77),(0,3.51,3.67,8.16,2.39)],TEAM,28,.51)
+    t.box((0,4.5,4.52),(3.41,7.24,14.34),NAVY,.14,lean=-1.27)
+    t.disc((0,7.82,-3.54),3.45,.86,DARK,n=24)
+    t.disc((0,8.33,-3.54),3.22,.56,WHITE,n=24)
+    t.tube([(-1.13,8.52,-4.1),(-.81,9.11,-4.1),
+            (.81,9.11,-4.1),(1.13,8.52,-4.1)],.17,STEEL,8)
     for s in SIDES:
-        # Rear journals, modeled as one large rotating drum between elevated
-        # cheeks. The exposed axles read even with the gun viewed in profile.
-        x=s*14
-        shell(t,[(x,6,-16,4,3,2),(x,11,-9,6.44,8.54,2.36),
-                 (x,11,7,6.44,8.54,2.36),(x,6,15,4.22,3.24,1.81)],DARK)
-        with frame(t,(x,17,0),(0,s*pi/2,0)):
-            flange(t,-2,9.74,11,ARMOR,36)
-            flange(t,2.3,13.4,7.96,TEAM,40)
-            flange(t,5.76,13.56,1.13,DARK,40)
-            flange(t,-1.59,13.51,.76,GRAY,40)
-            lathe(t,[(12.77,6.26),(12.48,7.19),(10.84,8.71),(8,9.96),
-                     (4.86,10.24)],WHITE,40)
-            with frame(t,(0,0,9.87),(pi/2,0,0)):
-                t.ring((0,0,0),8.49,1.63,.42,DARK,n=32)
-                t.ring((0,.22,0),8.22,.71,.36,TEAM,n=32)
-            flange(t,10.36,5.1,.76,BLACK,28)
-            flange(t,10.92,4.35,.71,GRAY,28)
-            flange(t,11.43,2.63,.43,ARMOR,24)
-            for j in range(12):
-                a=tau*j/12
-                t.disc((6.25*cos(a),6.25*sin(a),10.31),.32,.49,ARMOR,'z',8,bevel=0)
-                t.disc((11*cos(a),11*sin(a),8.64),.44,.52,STEEL,'z',6,bevel=0)
-            t.tube([(-8,7,6.36),(-5,9,8.18),(5,9,8.18),(8,7,6.36)],.44,ARMOR,12)
-        t.ram((s*18,5,13.36),(s*18,13.7,7.23),1.94)
-    p=t.child('pitch',(0,17,0))
-    # Open saddle behind the journals and a circular breech with two hinge lugs.
-    lathe(p,[(6.82,-18),(7.26,-12),(7.26,1),(6.84,11),(6.11,23)],ARMOR,32)
-    flange(p,-17.23,7.9,4.52,GRAY,32)
-    flange(p,-19.52,6.95,.83,DARK,32)
-    flange(p,-20.17,5.53,.74,BLACK,32)
+        with frame(t,(s*8.85,4.4,0),(0,s*pi/2,0)):
+            flange(t,.1,3.72,1.77,ARMOR,24)
+            journal(t,1.01,3.16,.76,GRAY)
+            flange(t,1.41,2.23,.61,NAVY,20)
+        with frame(t,(s*5.14,7.41,-4.63)):
+            louvres(t,3.22,6.07,8)
+    p=t.child("pitch",(0,4.4,0))
     for s in SIDES:
-        p.box((s*6.22,0,-17.32),(2.79,8.36,6.79),ARMOR,.12)
-        # Hydraulic recuperators with the polished length carried by the slide.
-        with frame(p,(s*7.1,3.47,0)):
-            flange(p,11.5,2.67,32.76,DARK,24)
-            flange(p,10,2.81,26.52,GRAY,24)
-            for q in (1.52,17.62):
-                journal(p,q,3,1.68,ARMOR)
-            flange(p,24.44,2.73,2.74,GOLD,24)
-        p.tube([(s*6.37,3.26,-3.81),(s*6.17,6.67,-4.72),
-                (s*3.94,8,-1.4),(s*3.62,6.41,9)],.62,BLACK,12)
-    with frame(p,(0,7.11,8.21),(.041,0,0)):
-        access(p,9.21,19.41,WHITE,False)
-        louvres(p,6.82,14.84,12)
-    flange(p,15,7.12,17.4,NAVY,32)
-    journal(p,23.47,7.43,2.82)
-    flange(p,25.11,6.93,1.72,BLACK,32)
-    slide=p.child('slide',(0,0,0))
-    for s in SIDES:
-        with frame(slide,(s*7.1,3.47,0)):
-            flange(slide,30,1.53,17.42,STEEL,24)
-            flange(slide,38,2.04,3.71,ARMOR,24)
-        slide.strut((s*7.1,3.47,38),(s*3.47,1.61,38),1.78,NAVY,n=12)
-    lathe(slide,[(5.97,21),(5.97,38),(5.81,45),(4.91,76)],BLACK,32)
-    lathe(slide,[(6.14,41),(6.32,43),(5.79,59),(5.41,61)],ARMOR,32)
-    for i in range(10):
-        a=tau*i/10
-        with frame(slide,(0,0,0),(0,0,a)):
-            slide.box((0,6.01,51.1),(3.42,.82,17.76),GRAY,.16,(.034,0,0))
-            slide.box((0,6.43,51.1),(1.04,.16,13.71),DARK,.12,(.034,0,0))
-    for i in range(16):
-        a=tau*i/16
-        slide.strut((5.19*cos(a),5.19*sin(a),63),(4.98*cos(a),4.98*sin(a),74),
-                    .31,ARMOR,n=8)
-    journal(slide,38,6.56,4.61,ARMOR)
-    journal(slide,62,6.21,3.71,NAVY)
-    flange(slide,74,5.71,3.28,DARK,28)
-    # Wide interrupted muzzle shroud on the long tapered tube.
-    flange(slide,79.66,5.62,10.22,BLACK,32)
-    for j in range(3):
-        flange(slide,76.71+j*3.43,6.82,1.62,ARMOR,32)
-    for s in SIDES:
-        slide.box((0,s*5.71,80.11),(6.55,1.43,8.16),ARMOR,.14)
-    tip(slide,87.41,4.98)
+        with frame(p,(s*4.3,0,0)):
+            p.loft([(0,0,-2.23,3.61,3.16),(s*.33,0,3.11,3.92,3.6),
+                    (s*.16,0,7.67,3.43,3.23),(0,0,14.26,2.72,2.71)],ARMOR,24,.61)
+            with frame(p,(s*.24,3.21,7.33),(.086,0,0)):
+                access(p,4.67,9.36,WHITE,False)
+                for z,w in [(1.44,.76),(2.73,.38)]:
+                    p.box((0,.45,z),(3.94,.16,w),TEAM,0)
+            with frame(p,(s*3.52,0,7.1),(0,-s*.087,-s*pi/2)):
+                louvres(p,3.66,7.45,7)
+    paired(p,4.3,15.4,38.31,1.71)
     return m
 
 
 def pike():
-    """Single-seat pursuit dart. The rail carriage sits aft of a tapered prow."""
+    """A broad, low pursuit sled with two continuous shoulder heatsinks."""
     m=Surface()
-    m.loft([(0,5,-19,4.12,2),(0,5.6,-15,6.61,3.22),(0,5.4,-2,6.74,3.12),
-            (0,4.41,11,5.21,2.93),(0,4.62,20,1.56,1.64)],DARK,28,.47)
+    m.loft([(0,4.45,-17.41,5.71,1.71),(0,4.68,-14.21,10.43,2.41),
+            (0,4.76,-6,11.44,2.83),(0,4.42,7,11.41,2.57),
+            (0,4.8,10.41,8.31,2.19),(0,4.86,13.17,5.92,1.12)],ARMOR,24,.4)
+    shell(m,[(0,6.35,-15.43,5.17,1.02,.51),(0,6.38,-11.31,6.54,1.51,.87),
+             (0,6.37,1,6.32,1.18,.78),(0,5.87,10,5.43,.87,.56),
+             (0,5.22,13.17,4.21,.61,.32)],NAVY)
+    with frame(m,(0,6.76,6.31),(.071,0,0)):
+        # Recess a dark herringbone cooling intake into the bonnet.
+        m.box((0,.38,-1.13),(8.91,.57,10.37),BLACK,.13)
+        for s in SIDES:
+            for j in range(8):
+                m.box((2.21*s,.69,-4.76+j*1.14),(4.33,.29,.52),
+                      GRAY,0,(.14,s*.23,0))
+    with frame(m,(0,4.47,-17.14),(0,pi,0)):
+        m.grille(0,0,0,9.73,3.28,8)
     for s in SIDES:
-        crawler(m,s,6.8,-1,4.2,33,2.9,7)
-        # The shortened track guards lift towards the exposed tail pipes.
-        shell(m,[(s*6.92,8.1,-19.1,2.23,1,.52),(s*6.92,8.1,-14,2.42,1.67,.92),
-                 (s*6.8,7.3,3,2.42,1.04,.51),(s*6.8,6.89,14.77,2.34,.47,.31)],ARMOR)
-        m.loft([(s*6.92,9,-19.71,1.93,1.41),(s*7.39,9.11,-13.61,2.47,2.2),
-                (s*7.32,8.67,-7,2.59,1.83),(s*7.1,8.01,4,2.27,1.24),
-                (s*6.11,7.11,13,1.67,.46)],TEAM,24,.71)
-        # Radiators swept into the tail. Match the leading shoulders with a
-        # darker protective border on the aft half of each nacelle.
-        with frame(m,(s*7.12,10.99,-12.36),(.063,0,0)):
-            louvres(m,3.47,7.29,8)
-        with frame(m,(s*7.18,9.78,-.46),(.13,-s*.043,0)):
-            access(m,3.59,9.84,GRAY,False)
-            m.box((0,.32,1.81),(2.66,.14,.64),TEAM,0)
-            m.box((0,.32,2.62),(2.66,.14,.29),TEAM,0)
-        with frame(m,(s*6.8,8.56,8.45),(.19,-s*.115,0)):
-            access(m,3.61,7.91,WHITE,False)
-            m.box((0,.39,0),(.72,.43,5.13),ARMOR,.11)
-        with frame(m,(s*6.92,8.53,-18.91),(0,pi,0)):
-            flange(m,.48,2.15,2.11,DARK,22)
-            flange(m,1.46,1.95,1.87,STEEL,22)
-            flange(m,2.32,1.67,.52,BLACK,22)
-            flange(m,2.59,1.21,.36,ARMOR,22)
-        # Rear stabilizers give a very different side profile from the Anvil.
-        m.loft([(s*9.41,11.37,-19.32,.29,1.84),(s*9.21,10.26,-16,.43,2.98),
-                (s*8.84,10.41,-12,.55,2.11),(s*8.68,9.82,-6,.48,.75)],NAVY,16,.47)
-        m.tube([(s*8.55,9.6,-16),(s*8.67,8.87,-10),
-                (s*9.43,7.31,-5),(s*9.13,6.33,3)],.29,STEEL,10)
-        with frame(m,(s*9.14,6.74,.14),(.02,0,-s*pi/2)):
-            louvres(m,3.71,9.71,10)
-        with frame(m,(s*6.8,7.05,14.31),(.2,-s*.18,0)):
-            lamp(m,(0,0,0),3.63)
-    # Continuous nose skin over the centre in a contrasting ceramic.
-    m.loft([(0,8.21,-9,4.75,1.4),(0,8.72,-1,5.76,2.29),
-            (0,7.71,10,4.25,2.85),(0,6.38,17,2.83,2.01),
-            (0,5.95,22,1.18,.72)],WHITE,32,.63)
-    m.loft([(0,5.74,15,3.63,1.86),(0,5.44,20,2.01,1.31),
-            (0,5.55,23,1.04,.71)],ARMOR,24,.57)
-    m.loft([(0,10,-1,2.42,1.26),(0,10.21,3,2.59,1.81),
-            (0,9.11,10.31,1.98,1.81),(0,8.74,12.87,1.08,.65)],DARK,28,.7)
-    m.loft([(0,10.7,.53,1.82,1.08),(0,10.74,4.11,2.11,1.44),
-            (0,9.71,9.36,1.71,1.37),(0,9.33,11.1,.87,.52)],GLOW,28,.7)
-    with frame(m,(0,8.91,15.97),(.343,0,0)):
-        access(m,4.61,6.21,TEAM,False)
-        m.box((0,.51,-.37),(2.91,.41,2.41),ARMOR,.14)
-        m.box((0,.79,-.31),(1.84,.16,1.41),GLOW,.13)
-        m.box((0,.48,1.32),(2.77,.19,.48),WHITE,0)
-    for k in SIDES:
-        m.tube([(k*3.42,10.21,1.63),(k*3.86,10.77,3.71),
-                (k*3.36,10.42,8.61),(k*2.65,9.36,12.41)],.16,ARMOR,8)
-    m.vents(0,8.65,-15.31,6.37,5.94,7)
-    m.disc((0,9.43,-6.92),4.74,3.12,ARMOR,n=28)
-    t=turntable(m,11.63,-6.92,5.04)
-    t.disc((0,.94,0),5.26,1.26,DARK,n=28)
-    # A cantilevered emitter on one side, a thin tracking camera on the other.
-    t.loft([(-2.63,2.69,-6.32,1.49,1.31),(-3.13,3.13,-3.81,2.31,2.56),
-            (-3.16,3.42,0,2.47,2.87),(-2.9,3.53,3.68,1.68,1.38)],TEAM,24,.52)
-    with frame(t,(-3.42,5.92,-.87)):
-        access(t,3.74,6.13,WHITE,False)
-        t.serial(0,.45,-.24,'01',.32)
-    t.disc((-5.21,3.41,0),2.37,1.04,ARMOR,'x',24)
-    t.disc((-5.81,3.41,0),1.67,.42,GRAY,'x',18)
-    t.disc((-6.1,3.41,0),1.13,.31,DARK,'x',16)
-    t.loft([(3.51,1.41,-5.71,1.26,.71),(3.82,2.11,-3.61,1.42,1.81),
-            (4.38,3.41,0,1.32,2.81),(4.38,4.81,1.81,1.21,1.44)],NAVY,20,.42)
-    with frame(t,(4.37,5.21,1.12)):
-        flange(t,0,1.43,3.48,WHITE,18)
-        flange(t,1.96,1.46,.93,ARMOR,18)
-        flange(t,2.42,1.25,.34,BLACK,18)
-        flange(t,2.61,.98,.26,GLOW,18)
-        t.ellipsoid((0,0,2.68),(.82,.82,.28),GLOW,n=16,rings=8)
-    p=t.child('pitch',(.73,5.11,0))
-    # Twin ceramic rails framed by a darker core. Leave daylight around the
-    # suspended lower return cable instead of filling the entire silhouette.
-    p.loft([(0,0,-9,1.61,1.51),(0,0,-6,2.64,2.27),(0,0,1,2.71,2.62),
-            (0,0,8,2.44,2.31),(0,0,13,2,1.87)],ARMOR,24,.41)
-    with frame(p,(0,2.48,-1.73)):
-        louvres(p,3.62,7.71,7)
-    with frame(p,(0,2.33,7.14),(.061,0,0)):
-        access(p,4.71,8,TEAM,False)
-        for z in (1.16,2.29):
-            p.box((0,.49,z),(3.62,.16,.63),WHITE,0)
-    for k in SIDES:
-        shell(p,[(k*2.57,0,5,.68,1.61,.39),(k*2.81,0,11,1.14,2.06,.58),
-                 (k*2.39,0,26,.81,1.69,.41),(k*2.05,0,30,.67,1.41,.33)],DARK)
-        shell(p,[(k*2.77,0,7,.51,1.32,.31),(k*3.26,0,12,1.09,1.92,.47),
-                 (k*2.84,0,22,.84,1.56,.41),(k*2.81,0,25,.54,1.26,.33)],WHITE)
-        with frame(p,(k*3.62,0,10.82),(0,k*.14,-k*pi/2)):
-            louvres(p,3.18,6.67,6)
-        p.strut((k*3.08,1.87,13.21),(k*2.83,1.44,23.48),.22,STEEL,n=10)
-        p.tube([(k*1.36,-1.41,8.72),(k*1.6,-2.69,13.24),
-                (k*1.52,-2.96,21.83),(k*1.51,-1.67,27.54)],.29,BLACK,10)
-        p.box((k*2.56,0,26.42),(.94,2.81,1.23),GOLD,.09)
-    flange(p,16.39,1.77,12.51,DARK,24)
-    for j in range(5):
-        flange(p,13.42+j*2.12,1.96,.91,GRAY,20)
-    slide=p.child("slide",(0,0,0))
-    flange(slide,26.11,1.77,12.93,BLACK,24)
-    journal(slide,30.13,2.42,1.81,STEEL)
-    slide.box((0,0,34.31),(5.22,4.81,8.51),ARMOR,.19)
-    for k in SIDES:
-        with frame(slide,(k*2.47,0,34.33),(0,0,-k*pi/2)):
-            louvres(slide,2.73,5.56,4)
-    flange(slide,38.86,2.42,1.72,DARK,24)
-    tip(slide,40.77,2.36,True)
+        x=s*12
+        crawler(m,s,12,-2,6.3,27.99,2.42,7)
+        shell(m,[(x,5.91,-17.11,3.62,.84,.44),(x,6.33,-13,4.21,1.44,.63),
+                 (x,6.27,8,4.11,1.48,.73),(x,5.74,12.79,3.74,.88,.51)],TEAM)
+        with frame(m,(x,7.72,-3.71)):
+            louvres(m,6.31,14.22,13)
+            m.box((0,.67,0),(.32,.51,14.41),DARK,.04)
+        with frame(m,(x,7.65,6.57),(.074,0,0)):
+            access(m,6.43,6.8,WHITE,False)
+            m.box((0,.61,.37),(4.83,.17,.77),TEAM,0)
+            m.box((0,.61,1.46),(4.83,.18,.37),TEAM,0)
+        with frame(m,(x,7.51,-13.61),(-.16,0,0)):
+            access(m,5.81,4.36,GRAY,False)
+        lamp(m,(x,5.83,12.78),4.18)
+        # Two low conductors separate the central chassis from the tread decks.
+        m.loft([(7.61*s,6.42,-14,1.42,.68),(7.24*s,6.62,-9,1.96,1.43),
+                (7.21*s,6.61,6,2.02,1.44),(7.68*s,5.81,11,1.38,.61)],WHITE,16,.43)
+        for z in (-10.33,-4.81,.73,6.21):
+            m.disc((s*7.21,7.91,z),1.21,.42,ARMOR,n=8)
+            m.disc((s*7.21,8.14,z),.81,.32,GRAY,n=8)
+        m.disc((s*4.12,4.57,-16.31),1.58,1.92,DARK,'z',16)
+        m.disc((s*4.12,4.57,-17.31),1.19,.42,STEEL,'z',16)
+        m.disc((s*4.12,4.57,-17.52),.94,.17,BLACK,'z',16)
+    t=turntable(m,7.95,-5.7,4.34)
+    t.loft([(0,1.26,-9.53,3.21,.71),(0,2.11,-6.21,4.51,1.9),
+            (0,2.1,-2.21,4.84,2.31),(0,1.41,1.12,4.12,1.31)],NAVY,24,.4)
+    with frame(t,(0,4.01,-4.33),(-.104,0,0)):
+        access(t,6.41,5.18,TEAM,False)
+        t.serial(0,.51,0,'01',.38)
+    for s in SIDES:
+        with frame(t,(s*4.26,1.85,0),(0,s*pi/2,0)):
+            flange(t,0,1.75,.86,DARK,20)
+            flange(t,.57,1.32,.67,GRAY,20)
+            flange(t,.94,.87,.37,GLOW,16)
+    p=t.child('pitch',(0,1.85,0))
+    p.box((0,0,1.11),(7.67,3.27,5.47),TEAM,.16,slope=.88)
+    paired(p,2.1,5.54,15.81,.84,laser=True)
+    return m
+
+
+def breaker():
+    """Four split bogies, recessed loading trench and telescoping triple head."""
+    m=Surface()
+    # Clearance around the turntable is cylindrical. The front of the well
+    # continues into an open slot between the two longitudinal deck spars.
+    shell(m,[(0,7,-27.21,7.22,3.46,1.81),(0,7.61,-23,8.11,4.42,2.14),
+             (0,7.61,18,8.11,4.42,2.14),(0,8.33,31.36,4.61,3.21,1.33)],DARK)
+    m.disc((0,11.67,-16.5),7.87,.92,ARMOR,n=32)
+    m.disc((0,12.31,-16.5),7.19,.76,BLACK,n=32)
+    with frame(m,(0,12.16,-.41)):
+        louvres(m,8.61,14.71,13)
+    for s in SIDES:
+        x=s*15
+        for k,z in ((-1,-17.31),(1,14.67)):
+            crawler(m,s,15,z,8,20.13 if k<0 else 16.72,3.79,4)
+            # Deep torsion arms bridge the raised chassis and the low tracks.
+            m.box((s*10.38,7.62,z),(10.72,6.7,12.16),ARMOR,.13)
+            with frame(m,(x,0,z),(0,pi if k<0 else 0,0)):
+                shell(m,[(0,10.24,-8,4.66,1.33,.84),(0,11.77,-6.11,6.62,2.73,1.14),
+                         (0,11.77,5.38,6.62,2.73,1.14),
+                         (0,9.42,9.66,4.81,1.31,.77)],TEAM)
+                if k<0:
+                    with frame(m,(0,14.49,-.21)):
+                        louvres(m,9.41,9.74,10)
+                    m.box((0,9.58,9.71),(5.32,.41,.23),RED,.06)
+                else:
+                    with frame(m,(0,14.46,-.16)):
+                        access(m,10.28,10.63,WHITE,False)
+                        if s>0:
+                            m.serial(0,.93,-1.04,'04',.81)
+                        else:
+                            with frame(m,(0,.93,-1.04)):
+                                louvres(m,7.27,5.46,6)
+                        m.box((0,.96,2.71),(8.11,.21,.76),TEAM,0)
+                    lamp(m,(0,9.52,9.57),6.71)
+            with frame(m,(s*20.14,8.6,z),(0,s*pi/2,0)):
+                m.box((0,0,0),(13.75,6.94,1.61),DARK,.16)
+                m.ram((-4.63,1.37,1.37),(4.63,-1.37,1.37),.86)
+                for i in SIDES:
+                    m.disc((i*4.63,-i*1.37,1.47),1.74,1.08,GRAY,'z',16)
+                    m.disc((i*4.63,-i*1.37,2.11),1.09,.63,ARMOR,'z',12)
+        # Narrow segmented rails frame the recessed return path.
+        shell(m,[(s*6.37,11.63,-9.11,1.42,2.81,1.14),
+                 (s*6.37,13.71,-6.41,1.91,5.94,1.51),
+                 (s*6.17,13.71,9.16,2.11,5.94,1.51),
+                 (s*6.13,13.41,19.62,2.21,5.46,1.52)],TEAM)
+        with frame(m,(s*6.34,19.63,3.26)):
+            access(m,3.21,17.16,GRAY,False)
+        with frame(m,(s*8.12,14.11,1.31),(0,s*pi/2,0)):
+            m.grille(0,0,0,14.41,6.42,11)
+        m.tube([(s*9.83,10.74,-11.41),(s*10.41,10,-8.61),
+                (s*10.41,9.64,6.31),(s*9.77,10.13,9.27)],.54,GRAY,10)
+        m.tube([(s*8.33,11,-10.62),(s*9.71,10.96,-9.42),
+                (s*9.71,10.82,6.71),(s*8.22,11.21,8.43)],.36,BLACK,10)
+    # Faceted prow with a wide recessed service panel and thin observation slit.
+    shell(m,[(0,14.52,8.41,6.21,4.98,1.67),(0,14.76,11.21,8.11,5.17,1.64),
+             (0,14.76,23.11,8.11,5.17,1.64),(0,11.23,31.81,5.33,2.61,1.38)],ARMOR)
+    with frame(m,(0,19.94,16.47)):
+        access(m,12.36,11.4)
+    with frame(m,(0,16.67,27.41),(.622,0,0)):
+        m.box((0,0,0),(11.56,.84,7.13),TEAM,.18)
+        m.box((0,.48,.41),(9.34,.81,2.61),BLACK,.18)
+        m.box((0,.92,.41),(7.71,.23,1.18),GLOW,.12)
+    # The entire rotating pedestal drops eight units into the open well.
+    t=m.child('turret',(0,12,-16.5))
+    t.disc((0,2.51,0),6.81,4.22,NAVY,n=32)
+    t.disc((0,4.86,0),6.71,.89,STEEL,n=32)
+    t.disc((0,5.76,0),7.16,1.14,DARK,n=32)
+    for s in SIDES:
+        x=s*5.73
+        t.loft([(x,9,-5.73,1.21,3.61),(x,10.11,-4.11,1.83,5.62),
+                (x,10.64,.16,1.91,6.54),(x,9.41,4.46,1.61,4.26),
+                (x,7.77,6.12,1.15,2.12)],TEAM,22,.37)
+        with frame(t,(x,13,0),(0,s*pi/2,0)):
+            flange(t,0,4.24,3.57,ARMOR,28)
+            flange(t,1.77,4.03,.84,WHITE,28)
+            journal(t,2.18,2.91,1.14,NAVY)
+            flange(t,2.86,1.62,.54,DARK,24)
+        t.ram((s*5.42,5.61,4.21),(s*5.42,10.61,3.81),.71)
+    p=t.child('pitch',(0,13,0))
+    p.loft([(0,0,-5.61,3.17,3.11),(0,0,-3.82,4.21,4.15),
+            (0,0,1.41,4.24,4.31),(0,0,5.81,3.84,3.87)],ARMOR,28,.46)
+    with frame(p,(0,4.26,-.43)):
+        louvres(p,5.12,6.21,7)
+    # Three visible rails telescope through an open collar. Their rear ends
+    # stay inside the pivot housing even with the full transport retraction.
+    with frame(p,(0,0,6.31),(pi/2,0,0)):
+        p.ring((0,0,0),4.33,.58,1.61,GRAY,n=28)
+    for suffix,x,y in (('',0,2.25),('2',-2,-1.2),('3',2,-1.2)):
+        with frame(p,(x,y,0)):
+            flange(p,7.52,1.82,5.11,NAVY,20)
+            journal(p,9.86,1.93,1.23,GRAY)
+            flange(p,12.26,1.61,4.42,STEEL,20)
+            flange(p,15.13,1.56,2.53,BLACK,20)
+        slide=p.child('slide'+suffix,(x,y,0))
+        lathe(slide,[(1.33,11),(1.34,22.42),(1.27,29.11),(1.21,36.94)],DARK,24)
+        for i in range(6):
+            a=tau*i/6
+            slide.strut((1.38*cos(a),1.38*sin(a),17.31),
+                        (1.29*cos(a),1.29*sin(a),32.46),.22,GRAY,n=10)
+        for z in (17.11,28.21):
+            flange(slide,z,1.69,1.21,ARMOR,24)
+        flange(slide,33.43,1.59,2.53,TEAM,24)
+        journal(slide,35.71,1.62,2.22)
+        tip(slide,37.71,1.43,suffix=suffix)
     return m
 
 

@@ -13,6 +13,9 @@ local energy=VFS.Include("LuaUI/energy.lua")
 local cfg = VFS.Include("config.lua")
 local formations=VFS.Include("LuaRules/formation.lua")
 local works=VFS.Include("LuaRules/earthworks.lua")
+local earth=VFS.Include("LuaUI/earth_preview.lua")
+local soil=VFS.Include("LuaUI/soil.lua")
+local earthView,earthNote,earthUntil=nil,nil,0
 local terrainTools={
   raise="Build up an embankment",
   lower="Excavate a depression",
@@ -414,6 +417,9 @@ function Update(dt)
     factoryIndex,placement,buildResult=0,nil,rule("buildResult")
     readyFactories={}
     earthSerial=rule("earthSerial")
+    earthView,earthUntil=nil,0
+    soil.reset()
+    earth.clear()
     inspect(preview)
     clean=false
     if slow then setSlow(false) end
@@ -458,7 +464,9 @@ function Update(dt)
   end
   if playing and earthSerial~=rule("earthSerial") then
     earthSerial=rule("earthSerial")
-    notify(rule("earthResult"),"click")
+    earth.clear()
+    earthNote,earthUntil=rule("earthResult"),clock+1.4
+    notify(earthNote,"click")
     S.Echo("CALDERA terrain order",rule("earthResult"))
   end
   local result=rule("winner",-1)
@@ -828,6 +836,7 @@ end
 
 function DrawScreenEffects() optics.draw(vsx,vsy,not playing and not overview,fleet[preview][4]*zoom) end
 function Shutdown()
+  soil.reset()
   altitudeFog(0)
   optics.shutdown()
   drive.shutdown()
@@ -1035,15 +1044,17 @@ local function controls()
   local w=(W-275)*.47
   panel(18,237,218,36)
   text("TERRAIN",33,255,17,bright)
-  text(works.cost.." ALLOY",220,255,16,rule("cash0")>=works.cost and cyan or red,"r")
+  text(works.cost.." ALLOY   /   "..works.seconds.."s",220,255,16,rule("cash0")>=works.cost and cyan or red,"r")
   local span=(w+6)/4
   for i,tool in ipairs({"raise","lower","level","ramp"}) do
     button(x+(i-1)*span,237,span-6,36,tool:upper(),function()
       if placement==tool then placement=nil return end
       if rule("cash0")<works.cost then notify("NEED "..works.cost.." ALLOY") return end
+      earth.clear()
+      earthView,earthUntil=nil,0
       placement=tool
       sound("click")
-    end,placement==tool,terrainTools[tool].."   /   "..works.seconds.."s   /   Near friendly ground forces")
+    end,placement==tool,terrainTools[tool].."   /   "..works.cost.." alloy, "..works.seconds.."s   /   Within "..works.range.." of ground forces")
   end
   structures(x,w)
   panel(x,18,w,146)
@@ -1306,9 +1317,10 @@ local function overhead()
     local x,y,z=S.WorldToScreenCoords(a,S.GetGroundHeight(a,b)+34,b)
     if z>0 and z<1 then
       x,y=x/scale,y/scale
-      box(x-46,y-12,92,24,BG,.94)
-      text(rule(pre.."kind"):upper(),x,y+1,15,gold,"c")
-      box(x-46,y-12,92*(1-rule(pre.."remaining")/(works.seconds*2)),3,gold)
+      local left=rule(pre.."remaining")*.5
+      box(x-53,y-12,106,24,BG,.94)
+      text(string.format("%s   %.1fs",rule(pre.."kind"):upper(),left),x,y+1,15,gold,"c")
+      box(x-53,y-12,106*(1-left/works.seconds),3,gold)
     end
   end
   if drag and drag.b==1 and not drag.earth and not drag.map then
@@ -1368,9 +1380,16 @@ function battlefield()
     text("SLOW   0.25x     /     T",30,H-125,16,cyan)
   end
   if terrainTools[placement] then
-    local tip=placement=="ramp" and "DRAG 96 - 512 TO JOIN HEIGHTS" or "CLICK GROUND TO "..placement:upper()
-    box(W/2-325,H-133,650,34,BG,.94)
-    text(tip.."    /    WITHIN "..works.range.." OF GROUND FORCES    /    ESC",W/2,H-116,16,gold,"c")
+    local v=earthView
+    local c=v and v.error and red or cyan
+    local left=W/2-310
+    panel(left,H-154,620,66)
+    box(left,H-154,3,66,c)
+    text(placement:upper().."    /    "..works.cost.." ALLOY    /    "..works.seconds.."s",left+15,H-105,16,bright)
+    text("SHIFT  REPEAT     /     RIGHT CLICK  CANCEL",left+605,H-105,15,dim,"r")
+    local status=earth.status(v,works)
+    if clock<earthUntil and not drag then status=earthNote end
+    text(status,left+15,H-133,math.min(18,586/bold:GetTextWidth(status)),c)
   elseif placement then
     box(W/2-271,H-133,542,34,BG,.9)
     text(placement=="rally" and "CLICK TERRAIN TO SET RALLY    /    ESC CANCELS" or
@@ -1401,6 +1420,16 @@ local function fieldPoint(x,y)
   return p,false
 end
 
+-- Do not project or commit earthworks through control panels.
+local function earthField(x,y)
+  local a,b=x/scale,y/scale
+  if b<=274 or b>=H-85 or (b>=H-154 and math.abs(a-W/2)<=310) then return false end
+  for _,r in ipairs(buttons) do
+    if a>=r[1] and a<=r[1]+r[3] and b>=r[2] and b<=r[2]+r[4] then return false end
+  end
+  return true
+end
+
 function MousePress(x,y,b)
   mx,my=x/scale,y/scale
   if b==3 and placement and not paused then placement,drag=nil,nil return true end
@@ -1423,7 +1452,7 @@ function MousePress(x,y,b)
     drag={survey=true,x=x,y=y,b=b,map=map}
     return true
   end
-  if terrainTools[placement] and p and b==1 and not map and my>274 then
+  if terrainTools[placement] and p and b==1 and not map and earthField(x,y) then
     drag={earth=placement,p=p,b=b}
     return true
   end
@@ -1497,10 +1526,17 @@ function MouseRelease(x,y,b)
   end
   if d.earth then
     local p,map=fieldPoint(x,y)
-    if p and not map and placement==d.earth and not paused and y/scale>274 then
-      send(string.format("terrain %s %d %d %d %d",d.earth,d.p[1],d.p[3],p[1],p[3]))
+    if not p or map or placement~=d.earth or paused or winner>=0 or not earthField(x,y) then return end
+    local v=earth.sample(works,d.earth,d.p,p,true,rule("cash0"),clock,true)
+    if v.error then
+      -- Keep the tool selected so a failed ramp can be corrected in place.
+      earthNote,earthUntil=earth.status(v,works),clock+1.4
+      sound("click")
+      return
     end
-    placement=nil
+    send(string.format("terrain %s %d %d %d %d",d.earth,v.x,v.z,v.ex,v.ez))
+    local _,_,_,shift=S.GetModKeyState()
+    if not shift then placement=nil end
     return
   end
   local moved=math.abs(x-d.x)+math.abs(y-d.y)>9
@@ -1666,6 +1702,7 @@ local function ring(x,z,r,c,a)
   gl.DrawGroundCircle(x,S.GetGroundHeight(x,z),z,r,64)
 end
 function DrawWorld()
+  if playing then soil.draw(rule,works.radius) end
   drive.draw()
   wreckage.draw(playing)
   wakes(playing)
@@ -1704,30 +1741,16 @@ function DrawWorld()
       end)
     end
   end
-  if terrainTools[placement] then
-    local p,map=fieldPoint(S.GetMouseState())
-    if p and not map and my>274 then
-      local a=drag and drag.earth and drag.p or p
-      local x,z=a[1],a[3]
-      local valid=false
-      for _,id in ipairs(S.GetUnitsInCylinder(x,z,works.range,0)) do
-        if not UnitDefs[S.GetUnitDefID(id)].canFly then valid=true break end
+  earthView=nil
+  if terrainTools[placement] and not paused and not help then
+    local x,y=S.GetMouseState()
+    if earthField(x,y) then
+      local p,map=fieldPoint(x,y)
+      if p and not map then
+        local active=drag and drag.earth==placement or false
+        earthView=earth.sample(works,placement,active and drag.p or p,p,active,rule("cash0"),clock)
+        earth.draw(earthView,works,ring,color,cyan,gold,red)
       end
-      local length=math.sqrt((x-p[1])^2+(z-p[3])^2)
-      if placement=="ramp" and drag and drag.earth then
-        valid=valid and length>=works.minLength and length<=works.maxLength
-        local c=valid and gold or red
-        ring(p[1],p[3],works.radius,c,.8)
-        color(c)
-        gl.BeginEnd(GL.LINE_STRIP,function()
-          for j=0,16 do
-            local a,b=x+(p[1]-x)*j/16,z+(p[3]-z)*j/16
-            gl.Vertex(a,S.GetGroundHeight(a,b)+4,b)
-          end
-        end)
-      end
-      ring(x,z,works.radius,valid and gold or red,.98)
-      ring(x,z,works.range,valid and cyan or red,.38)
     end
   end
   if production("rx")>0 then

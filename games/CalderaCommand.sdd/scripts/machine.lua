@@ -4,10 +4,10 @@ local body = piece("root")
 local muzzle = kind~="relay" and piece("muzzle")
 local turret = kind~="relay" and piece("turret")
 local pitch = kind~="relay" and piece("pitch")
--- Breaker stows the mount above the deck between fire missions.
-local restPitch=({tempest=-.2,breaker=-.46})[kind] or 0
+-- Deployed rest angles. Lynx carries its arm down alongside the body.
+local restPitch=({tempest=-.2,breaker=-.16,lynx=1.18})[kind] or 0
 local legs = {}
-local n = ({strider=2,bastion=6,mite=4,kiln=4,titan=2,lynx=2,harrow=4,locust=4})[kind] or 0
+local n = ({strider=2,bastion=6,mite=4,kiln=4,titan=2,lynx=2,harrow=4,locust=6})[kind] or 0
 for i=1,n do legs[i]={piece("thigh"..i),piece("shin"..i),piece("foot"..i)} end
 
 local ports={muzzle}
@@ -19,15 +19,19 @@ local walking = false
 -- The Titan has a rearward knee. Strider's knee bends the other way.
 local function biped()
   local heavy=kind=="titan"
-  local cadence=kind=="lynx" and 2 or 1
+  -- Lynx has the Strider linkage at 60% scale. Keep all linear
+  -- displacements proportional and allow faster angular changes.
+  local scale=kind=="lynx" and .6 or 1
+  local cadence=kind=="lynx" and 4 or 1
   local down1,z1,down2,z2=10.7,7.1,10.8,-9.18
   if heavy then down1,z1,down2,z2=21,-18,23,21 end
+  down1,z1,down2,z2=down1*scale,z1*scale,down2*scale,z2*scale
   local upper=math.sqrt(down1^2+z1^2)
   local lower=math.sqrt(down2^2+z2^2)
   local rest1,rest2=math.atan2(z1,down1),math.atan2(z2,down2)
   local sign=heavy and -1 or 1
-  local travel=heavy and 68 or 34
-  local clearance=heavy and 8.4 or 4.1
+  local travel=heavy and 68 or 34*scale
+  local clearance=heavy and 8.4 or 4.1*scale
   local phase,weight=unitID%17/17,0
   local contact=.55
   while true do
@@ -38,7 +42,7 @@ local function biped()
     phase=(phase+speed*frames/(30*travel))%1
     -- The deck settles as a foot lands. The planted sole stays level.
     local wave=math.sin(phase*2*math.pi)
-    local rise=(wave*wave-.68)*weight*(heavy and 2.7 or 1.26)
+    local rise=(wave*wave-.68)*weight*(heavy and 2.7 or 1.26*scale)
     Move(body,y_axis,rise,40*cadence)
     Turn(turret,z_axis,wave*weight*(heavy and .019 or .036),.84)
     for i,leg in ipairs(legs) do
@@ -48,7 +52,7 @@ local function biped()
       local s=math.max(0,(p-contact)/(1-contact))
       local lift=math.sin(math.pi*s)^2*weight
       local fore=travel*(contact*.5-p+s*s*(3-2*s))
-      local stagger=(i==1 and -1 or 1)*(heavy and 7.5 or 2.3)
+      local stagger=(i==1 and -1 or 1)*(heavy and 7.5 or kind=="lynx" and .43 or 2.3)
       local z=z1+z2+fore*weight+stagger*(1-weight)
       local down=down1+down2+rise-clearance*lift
       local d=math.sqrt(z*z+down*down)
@@ -56,7 +60,7 @@ local function biped()
       local a=math.atan2(z,down)+sign*math.acos(math.min(1,math.max(-1,cosA)))
       local b=math.atan2(z-upper*math.sin(a),down-upper*math.cos(a))
       local hip,ankle=rest1-a,rest2-b
-      Turn(leg[1],x_axis,hip,12*cadence)
+      Turn(leg[1],x_axis,hip,16*cadence)
       Turn(leg[2],x_axis,ankle-hip,16*cadence)
       Turn(leg[3],x_axis,-ankle+.14*lift*(1-2*s),14*cadence)
     end
@@ -93,7 +97,7 @@ local function stride()
     leg.lower=math.sqrt(u*u+v*v+w*w)
     leg.a=math.atan2(-y,math.sqrt(x*x+z*z))
     leg.b=math.atan2(-v,math.sqrt(u*u+w*w))
-    -- Diagonal pairs on the quadrupeds, opposing tripods on Bastion.
+    -- Diagonal pairs on the quadrupeds, opposing tripods on Bastion and Locust.
     leg.phase=(i==1 or i==4 or i==5) and 0 or .5
     -- Shorten Mite's naturally wide stance to leave room at full extension.
     leg.trim=kind=="mite" and (i<=2 and -.25 or 1.05) or 0
@@ -175,7 +179,7 @@ local function float()
 end
 
 -- Radius and wheel count are authored with each chassis.
-local wheels={aegis={6,9},tempest={6,9.7},needle={4,5.6,6.4},jackal={4,5},warden={8,6.1}}
+local wheels={aegis={6,9},tempest={6,9.7},needle={4,5.6,6.4},jackal={4,4.8}}
 local function roll()
   local spec=wheels[kind]
   while true do
@@ -206,7 +210,7 @@ function script.Create()
     Spring.SetUnitWeaponState(unitID,1,"reaimTime",3)
   end
   left,right=parts.port,parts.starboard
-  slides[1],slides[2]=parts.slide,parts.slide2
+  slides[1],slides[2],slides[3]=parts.slide,parts.slide2,parts.slide3
   if kind=="strider" or kind=="kiln" then slides[1],slides[2]=right,left end
   if left then span=math.abs(Spring.GetUnitPieceInfo(unitID,left).offset[1]) end
   if restPitch~=0 then Turn(pitch,x_axis,restPitch) end
@@ -225,14 +229,50 @@ function script.Create()
     local rpm=kind=="skate" and 13.2 or 8.6
     Spin(piece("fan1"),y_axis,rpm)
     Spin(piece("fan2"),y_axis,-rpm)
-    if kind=="skate" then StartThread(float) end
+    if kind=="skate" then StartThread(float)
+    else
+      Spin(piece("fan3"),y_axis,-rpm)
+      Spin(piece("fan4"),y_axis,rpm)
+    end
   elseif wheels[kind] then StartThread(roll)
   elseif n==2 then StartThread(biped)
   elseif n>2 then StartThread(stride)
   end
 end
-function script.StartMoving() walking=true end
-function script.StopMoving() walking=false end
+-- Park the whole cluster in the recessed deck for transit. Cancel any
+-- earlier transition before reversing it, including on a short move order.
+local ready=true
+local function changeStance(moving)
+  Signal(16)
+  SetSignalMask(16)
+  ready=false
+  if moving then
+    Signal(1)
+    Signal(2+4+8)
+    Turn(turret,y_axis,0,2.4)
+    Turn(pitch,x_axis,0,2)
+    WaitForTurn(turret,y_axis)
+    WaitForTurn(pitch,x_axis)
+    for _,slide in ipairs(slides) do Move(slide,z_axis,-14.5,50) end
+    WaitForMove(slides[1],z_axis)
+    Move(turret,y_axis,-8,27)
+  else
+    Move(turret,y_axis,0,27)
+    WaitForMove(turret,y_axis)
+    for _,slide in ipairs(slides) do Move(slide,z_axis,0,50) end
+    Turn(pitch,x_axis,restPitch,2)
+    WaitForMove(slides[1],z_axis)
+    ready=true
+  end
+end
+function script.StartMoving()
+  walking=true
+  if kind=="breaker" then StartThread(changeStance,true) end
+end
+function script.StopMoving()
+  walking=false
+  if kind=="breaker" then StartThread(changeStance,false) end
+end
 function script.AimFromWeapon1() return pitch or muzzle end
 function script.QueryWeapon1() return ports[port] end
 -- A new aim request cancels both the previous slew and its idle return.
@@ -265,7 +305,7 @@ local function centerMount()
   Turn(pitch,x_axis,restPitch,2)
 end
 function script.AimWeapon1(heading,angle)
-  if not pitch then return false end
+  if not pitch or not ready then return false end
   Signal(1)
   SetSignalMask(1)
   Turn(turret,y_axis,heading,slew)
@@ -283,7 +323,7 @@ local stroke=({titan=5.5,lance=5,bastion=3.4,citadel=1.5,
   strider=1.6,kiln=.9,mite=.7,arc=.9,tempest=.45,wisp=.55,needle=.8,
   pike=1,jackal=.7,lynx=.8,locust=.9,anvil=4,harrow=3.5,breaker=6,warden=1.5,skate=.6,osprey=1.4})[kind]
 local function kick(index)
-  local channel=index==2 and slides[2] and 4 or 2
+  local channel=slides[index] and 2^index or 2
   Signal(channel)
   SetSignalMask(channel)
   local tube=slides[index] or pitch

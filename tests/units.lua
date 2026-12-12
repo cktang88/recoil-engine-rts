@@ -71,6 +71,12 @@ for _,name in ipairs(cfg.units) do
     assert((card.air or false)==def.canFly,name.." flight role")
     roster[name]=true
 end
+-- Match the pathing footprint of each reference unit, independent of
+-- selection radius, close-up camera framing and collision volume.
+for name,n in pairs({pike=3,jackal=2,lynx=2,locust=3,anvil=4,harrow=4,
+                     breaker=4,warden=3,skate=3,osprey=3}) do
+    assert(defs[name].footprintX==n and defs[name].footprintZ==n,name.." reference footprint")
+end
 assert(#cfg.plans>0)
 local balanced={}
 for i,plan in ipairs(cfg.plans) do

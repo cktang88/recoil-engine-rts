@@ -12,7 +12,13 @@ local function check(kind, speed, down1, z1, down2, z2)
       GetUnitVelocity=function() return 0,0,velocity/30 end,
     },
     Move=function(part,axis,v) if axis==2 then motion[part]=v end end,
-    Turn=function(part,axis,v) if axis==1 then pitch[part]=v end end,
+    Turn=function(part,axis,v,rate)
+      if axis==1 and part~="pitch" then
+        assert(math.abs(v-(pitch[part] or 0))<=rate/30+1e-5,
+               kind.." cannot reach "..part.." angle in one frame")
+        pitch[part]=v
+      end
+    end,
     StartThread=function(f) thread=coroutine.create(f) end,
     Sleep=coroutine.yield,
   }, {__index=_G})
@@ -21,9 +27,10 @@ local function check(kind, speed, down1, z1, down2, z2)
   game.script.Create()
   local stance={0,0}
   local last={}
-  for frame=1,218 do
+  -- Shorter strides such as Lynx yield fewer consecutive stance frames.
+  for frame=1,318 do
     if frame==4 then velocity=speed game.script.StartMoving() end
-    if frame==200 then velocity=0 game.script.StopMoving() end
+    if frame==300 then velocity=0 game.script.StopMoving() end
     local ok,err=coroutine.resume(thread)
     assert(ok,err)
     local support=false
@@ -38,7 +45,7 @@ local function check(kind, speed, down1, z1, down2, z2)
       if height<1e-6 then
         assert(math.abs(tilt)<1e-6,"planted foot tilted")
         support=true
-        if frame>15 and frame<200 and last[i] then
+        if frame>15 and frame<300 and last[i] then
           assert(math.abs(reach-last[i]+speed/30)<1e-5,"sliding stance")
           stance[i]=stance[i]+1
         end
@@ -54,5 +61,5 @@ local function check(kind, speed, down1, z1, down2, z2)
 end
 
 check("titan",42,21,-18,23,21)
-check("lynx",152,10.7,7.1,10.8,-9.18)
+check("lynx",152,6.42,4.26,6.48,-5.508)
 check("strider",90,10.7,7.1,10.8,-9.18)

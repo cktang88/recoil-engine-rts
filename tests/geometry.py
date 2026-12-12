@@ -40,7 +40,7 @@ class Geometry(unittest.TestCase):
 
     def test_script_rigs(self):
         """The unit script requires the same named pivots at every distance."""
-        legs = dict(strider=2, bastion=6, titan=2, mite=4, kiln=4, lynx=2, locust=4, harrow=4)
+        legs = dict(strider=2, bastion=6, titan=2, mite=4, kiln=4, lynx=2, locust=6, harrow=4)
         extras = {
             'wisp': ('fan1', 'fan2', 'pod1', 'pod2'),
             'mender': ('gyro', 'arm1', 'arm2'),
@@ -49,9 +49,9 @@ class Geometry(unittest.TestCase):
             'needle': tuple(f'wheel{i}' for i in range(1, 5)),
             'arc': ('coil',),
             'harrow': ('shield1', 'shield2', 'edge1', 'edge2'),
-            'warden': tuple(f'wheel{i}' for i in range(1, 9)),
+            'warden': ('port','starboard'),
             'jackal': tuple(f'wheel{i}' for i in range(1, 5)),
-            'skate': ('fan1','fan2'), 'osprey': ('fan1','fan2'),
+            'skate': ('fan1','fan2'), 'osprey': ('fan1','fan2','fan3','fan4'),
         }
         for model in MOBILE:
             with self.subTest(model=model):
@@ -110,7 +110,12 @@ class Geometry(unittest.TestCase):
         for unit, stroke in dict(pike=1, jackal=.7, lynx=.8, locust=.9, anvil=4, harrow=3.5,
                                  breaker=6, warden=1.5, skate=.6, osprey=1.4).items():
             slides[unit] = (stroke, ('pitch',))
-        counts = dict(wisp=2, strider=2, bastion=2, kiln=2, tempest=12, titan=2)
+        offsets = {'anvil': [(-4.3,0,0), (4.3,0,0)], 'pike': [(-2.1,0,0),(2.1,0,0)],
+                   'breaker': [(0,2.25,0),(-2,-1.2,0),(2,-1.2,0)]}
+        for model, pts in offsets.items():
+            slides[model] = slides[model][0], ('pitch',)*len(pts)
+        slides['warden'] = 1.5, ('port','starboard')
+        counts = dict(warden=2, breaker=3, anvil=2, pike=2, wisp=2, strider=2, bastion=2, kiln=2, tempest=12, titan=2)
         for model in MOBILE + ('citadel',):
             if model in ('mender', 'aegis'):
                 continue
@@ -123,7 +128,7 @@ class Geometry(unittest.TestCase):
                 self.assertCountEqual(names, [n for n in parts if n.startswith('muzzle')])
                 self.assertEqual(len({parts[n][:2] for n in names}), count)
                 radius = {'wisp': .79, 'tempest': 2.96}.get(model, 4)
-                swivels = model in ('strider', 'kiln', 'bastion', 'titan')
+                swivels = model in ('strider', 'kiln', 'bastion', 'titan', 'warden')
                 if swivels:
                     self.assertEqual(parts['port'][1][0], -parts['starboard'][1][0])
                     self.assertLess(parts['port'][1][0], 0)
@@ -141,8 +146,10 @@ class Geometry(unittest.TestCase):
                         self.assert_rim(parts[parent][2], port, radius, name)
                         continue
                     stroke, mounts = slides[model]
-                    self.assertEqual(parent, 'slide' if i == 0 else 'slide2')
-                    self.assertEqual(parts[parent][:2], (mounts[i], (0, 0, 0)))
+                    self.assertEqual(parent, 'slide' if i == 0 else f'slide{i+1}')
+                    self.assertEqual(parts[parent][0], mounts[i])
+                    offset = offsets[model][i] if model in offsets else (0, 0, 0)
+                    np.testing.assert_allclose(parts[parent][1], offset, atol=.001)
                     for prefix in ('', 'mid_', 'far_'):
                         moving = parts[prefix + parent][2]
                         fixed = parts[prefix + mounts[i]][2]
@@ -151,6 +158,43 @@ class Geometry(unittest.TestCase):
                         front = fixed[:, 2].max()
                         self.assertLess(moving[:, 2].min(), front)
                         self.assertGreater(moving[:, 2].max() - stroke, front)
+
+    def test_reference_dimensions(self):
+        """Full-scale bounds, independent of S3O radius and preview zoom.
+
+        Measured from Zero-K 23e1d82 in world units. Compare aligned poses
+        with the siege mount stowed and the raider carrying its arm down.
+        Gait stagger, pitch during combat and spinning fans can change bounds.
+        """
+        targets = dict(
+            pike=(32,12.5,30.7), jackal=(30.2,16.4,40.9), lynx=(19.5,28.8,10.2),
+            locust=(48.8,21.6,43.8), anvil=(43.9,24.6,53.1), harrow=(63.5,47.9,61.5),
+            breaker=(44.8,21.6,59.5), warden=(39,41.2,53.3), skate=(32.5,22.8,43.6),
+            osprey=(48.8,24.4,75.5))
+        for name, target in targets.items():
+            with self.subTest(name=name):
+                parts = self.read_model(name)
+                points = []
+                for label, (_, _, verts, count) in parts.items():
+                    if not count or label.startswith(('mid_', 'far_')):
+                        continue
+                    node = label
+                    while node:
+                        parent, offset = parts[node][:2]
+                        if name == 'breaker':
+                            if node == 'turret':
+                                verts = verts - [0, 8, 0]
+                            elif node.startswith('slide'):
+                                verts = verts - [0, 0, 14.5]
+                        if name == 'lynx' and node == 'pitch':
+                            c, s = np.cos(1.18), np.sin(1.18)
+                            verts = verts @ np.array([[1,0,0], [0,c,s], [0,-s,c]])
+                        verts = verts + offset
+                        node = parent
+                    points.append(verts)
+                actual = np.ptp(np.concatenate(points), axis=0)
+                print(name, 'aligned size', actual.round(2))
+                np.testing.assert_allclose(actual, target, rtol=.04, atol=.05)
 
     def test_industry_rigs(self):
         for name, joints in {'generator': ('rotor',), 'extractor': ('rotor',),

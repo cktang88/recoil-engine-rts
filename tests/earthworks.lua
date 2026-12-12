@@ -79,7 +79,14 @@ reject("raise",512,512)
 t.cash=1000
 assert(next(map)==nil)
 
+local ghost=assert(works.preview(t,"raise",513,512))
+assert(ghost.x==512 and t.cash==1000 and #works.jobs()==0 and next(map)==nil)
 start("raise",513,512)
+local public={earthCount=1,earth1x=512,earth1z=512,earth1ex=512,earth1ez=512}
+Spring.GetGameRulesParam=function(k) return public[k] end
+local invalid,why=works.preview(t,"lower",648,512)
+assert(not invalid and why=="SITE BUSY")
+Spring.GetGameRulesParam=nil
 reject("lower",648,512)
 start("lower",1024,512)
 assert(get(512,512)==40)
@@ -89,6 +96,7 @@ for i=1,8 do
     assert(get(640,512)==40 and get(576,512)>40 and get(576,512)<get(512,512))
     gradients()
 end
+for _,p in ipairs(ghost.points) do assert(math.abs(get(p.x,p.z)-p.goal)<.001) end
 start("raise",512,512)
 start("lower",1024,512)
 finish()
@@ -171,3 +179,43 @@ reject("ramp",768,256,768,768)
 works.reset()
 assert(#works.jobs()==0)
 print("Earthworks validation, cost, slope, falloff, protection, ramps, timing and reset passed")
+
+-- Cover the client cache independently of the simulation. Two touching
+-- work sites share tiles, and the final height update arrives after the timer.
+local soil=dofile("games/CalderaCommand.sdd/LuaUI/soil.lua")
+local frame,handles,created,drawn,highest=10,{},0,0,0
+Spring.GetGameFrame=function() return frame end
+Spring.GetGroundOrigHeight=function() return 40 end
+Spring.GetGroundHeight=function() return frame>=16 and 72 or 68 end
+Spring.GetGroundNormal=function() return 0,1,0 end
+Spring.IsSphereInView=function() return true end
+local function noop() end
+GL={TRIANGLE_STRIP=5}
+gl={Color=noop,TexCoord=noop,Texture=noop,DepthMask=noop,DepthTest=noop,Blending=noop,
+    Vertex=function(x,y,z)
+        assert(x>=0 and x<=Game.mapSizeX and z>=0 and z<=Game.mapSizeZ)
+        highest=math.max(highest,y)
+    end,
+    BeginEnd=function(_,f) f() end,
+    CreateList=function(f,x,z)
+        f(x,z)
+        created=created+1
+        handles[created]=true
+        return created
+    end,
+    CallList=function(id) assert(handles[id]) drawn=drawn+1 end,
+    DeleteList=function(id) assert(handles[id]) handles[id]=nil end}
+local orders={earthCount=2,earth1x=128,earth1z=128,earth1ex=128,earth1ez=128,
+              earth2x=384,earth2z=128,earth2ex=384,earth2ez=128}
+local function draw() soil.draw(function(k) return orders[k] end,works.radius) end
+draw()
+assert(created==8 and drawn==8 and highest<69)
+frame=11
+draw()
+assert(created==8 and drawn==16)
+frame,orders.earthCount=16,0
+draw()
+assert(highest>72 and created==16 and drawn==24)
+soil.reset()
+assert(not next(handles))
+print("Terrain overlay caches, resamples and releases edited tiles")

@@ -8,11 +8,11 @@ local ground = S.GetGroundHeight
 local height = {wisp=14, strider=38, bastion=36, lance=21, citadel=98,
                 factory=60,generator=58,extractor=50,
                 mite=8,kiln=22,needle=18,arc=11,mender=20,aegis=37,tempest=33,titan=87,
-                pike=13,jackal=14,lynx=29,locust=16,anvil=25,harrow=31,
-                breaker=31,warden=26,skate=14,osprey=21}
-local wheelbase={lance=14.4,tempest=23,aegis=23,needle=13,pike=6.8,jackal=10.1,
-                 anvil=19.6,breaker=25,warden=14.65}
-local trackWidth={pike=4.2,anvil=11,breaker=14,jackal=4.8,warden=5.6,needle=5.6,tempest=9}
+                pike=9,jackal=13,lynx=21,locust=16,anvil=18,harrow=31,
+                breaker=20,warden=27,skate=18,osprey=18}
+local wheelbase={lance=14.4,tempest=23,aegis=23,needle=13,pike=12,jackal=11,
+                 anvil=16.5,breaker=15,warden=14.3}
+local trackWidth={pike=6.3,anvil=8.5,breaker=8,jackal=5.7,warden=10,needle=5.6,tempest=9}
 local maxDistance = 2700
 local hidden=false
 local function clamp(v) return math.max(0, math.min(1,v)) end

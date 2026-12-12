@@ -8,6 +8,22 @@ from models import (ARMOR, BLACK, DARK, GLOW, GOLD, GRAY, LIGHT, NAVY,
 from strider import Forging, Carapace, upright
 
 
+def fit(p, size, *, tree=True, lift=0):
+    """Fit a finished assembly to its chassis envelope, preserving joint origins
+    and re-normalizing normals with the inverse transpose of the scale."""
+    if len(p.verts):
+        v=np.asarray(p.verts,dtype=float)
+        v[:,:3]*=size
+        v[:,1]+=lift
+        v[:,3:6]/=size
+        v[:,3:6]/=np.linalg.norm(v[:,3:6],axis=1)[:,None]
+        p.verts=list(v)
+    if tree:
+        p.offset=np.asarray(p.offset)*size
+        for child in p.children:
+            fit(child,size)
+
+
 def preserve_limits(p):
     """Keep small mechanical details that set the piece silhouette through all tiers."""
     points=np.asarray(p.verts)[:,:3]
@@ -67,9 +83,9 @@ def sight(p,origin,width):
 def runner_leg(root,side,i):
     # Match the existing biped's hinge vectors. The spring and shell profiles
     # are narrower to leave daylight between the exposed load-bearing tubes.
-    knee=np.array([side*2.69,-10.7,7.1])
-    ankle=np.array([side*2.23,-10.8,-9.18])
-    upper=root.child(f'thigh{i}',(side*6.44,24.6,-1.8))
+    knee=np.array([side*1.17,-10.7,7.1])
+    ankle=np.array([side*.61,-10.8,-9.18])
+    upper=root.child(f'thigh{i}',(side*4.94,24.6,-1.8))
     lower=upper.child(f'shin{i}',knee)
     pad=lower.child(f'foot{i}',ankle)
     upper.disc((0,0,0),2.77,4.61,ARMOR,'x',18)
@@ -78,7 +94,7 @@ def runner_leg(root,side,i):
     upper.ram((1.1*side,-.51,-1.93),knee+[1.07*side,0,-1.84],.68)
     upper.tube([(-1.32*side,.22,-1),(-.82*side,-3.88,-1.26),
                 (-.53*side,-6.92,1.57),knee],.36,BLACK,8)
-    upright(upper,[(2.63*side,-9.6,7.71,1.21,.63),(1.72*side,-6.3,5.77,2.71,1.68),
+    upright(upper,[(1.27*side,-9.6,7.71,1.21,.63),(.92*side,-6.3,5.77,2.71,1.68),
                    (.87*side,-1.02,2.06,2.57,1.72),(.63*side,1.08,1.42,2.5,1.29)],ARMOR)
     upper.mark(.51,.99,.17,.76,TEAM)
     upper.mark(.52,.98,.33,.39,GOLD,.12)
@@ -99,23 +115,23 @@ def runner_leg(root,side,i):
     lower.strut(a+.54*(b-a),a+.64*(b-a),.89,ARMOR,n=12)
     lower.disc(b,.93,1.83,ARMOR,'x',12)
     lower.tube([(1.05*side,-.5,-1.87),(2.17*side,-2.2,-5.91),
-                (3.44*side,-7.84,-9.4),ankle],.33,DARK,8)
+                (1.38*side,-7.84,-9.4),ankle],.33,DARK,8)
     # High knee deflector and flared rear tendon cover.
     upright(lower,[(1.76*side,-9.47,-7.1,.83,.5),(1.24*side,-6.16,-3.25,1.95,1.25),
-                   (.21*side,-1.69,1.59,2.49,1.29),(0,.58,2.51,2.52,1.28),
-                   (0,3.1,3.21,1.62,.63)],GRAY)
-    lower.blade((.62*side,-1.71,2.74),3.42,7.92,1.58,NAVY,
+                   (.21*side,-1.69,1.21,2.49,1.29),(0,.58,1.69,2.52,1.28),
+                   (0,2.47,2.61,1.62,.63)],GRAY)
+    lower.blade((.62*side,-1.71,1.29),3.89,6.24,1.58,NAVY,
                 (2.32,.07*side,-.31*side),nose=.21)
     lower.mark(.01,.49,.09,.64,TEAM)
     lower.mark(.06,.44,.65,.68,WHITE)
-    lower.disc((side*3.73,0,0),.39,.14,GOLD,'x',8,bevel=0)
+    lower.disc((side*3.4,0,0),.39,.14,GOLD,'x',8,bevel=0)
     pad.disc((0,0,0),1.64,4.26,DARK,'x',12)
     bearing(pad,(2*side,0,0),side,1.43)
-    pad.loft([(0,-2.35,-4.11,1.09,.74),(0,-1.51,-2.85,1.8,1.39),
+    pad.loft([(0,-2.35,-2.85,1.09,.74),(0,-1.51,-1.97,1.8,1.39),
               (0,-1.11,.54,2.26,1.91),(0,-1.74,3.12,2.2,.73)],ARMOR)
     for s in (-1,1):
         pad.loft([(s*.86,-1.79,.97,.92,1.12),(s*1.43,-1.43,3.38,1.14,1.25),
-                  (s*1.63,-2.03,6.15,1.41,.86),(s*1.61,-2.53,7.35,1.16,.55)],DARK)
+                  (s*1.63,-2.03,6.15,1.41,.86),(s*1.61,-2.53,8.61,1.16,.55)],DARK)
         pad.mark(.04,.46,.23,.84,WHITE)
         pad.mark(.05,.45,.67,.71,ARMOR,.13)
         pad.box((s*1.54,-2.81,4.36),(2.32,.58,4.53),BLACK,.12)
@@ -170,7 +186,10 @@ def lynx():
         m.ram((s*4,24.26,-3.1),(s*3.58,27.14,1.11),.81)
     m.disc((0,26.61,.12),4.32,1.69,DARK,n=24)
     m.disc((0,27.56,.12),4.02,.41,STEEL,n=24)
-    t=m.child('turret',(0,27.65,.12))
+    # Keep the lower body on a uniform gait scale. The chest is deeper
+    # vertically than the hip frame, with short swept-back shoulder armor.
+    fit(m,(.60,.60,.60))
+    t=m.child('turret',(0,16.59,.07))
     upright(t,[(0,-.18,.11,3.66,3.14),(0,3.33,1.17,4.84,3.99),
                (0,7.14,2.02,6.84,4.26),(0,10.21,3.02,5.82,3.15),
                (0,11.31,3.34,3.64,2.44)],ARMOR)
@@ -200,22 +219,25 @@ def lynx():
     t.box((-3.69,11.62,.86),(2.26,3.94,2.97),ARMOR,.14)
     t.strut((-3.71,13,.94),(-4.1,18.07,-.99),.119,STEEL,.56,8,brace=True)
     t.disc((-4.11,18.07,-.99),.16,.39,RED,n=8,bevel=0)
-    # Counterbalance and a compact manipulator drawn backwards in the stride.
+    # Bent manipulator, with the hand hanging forward of the elbow.
     t.disc((-10.88,2.32,-3.69),2.23,4.81,DARK,'x',16)
     bearing(t,(-13.12,2.32,-3.69),-1,1.84)
     t.ram((-9.16,6.79,2.48),(-9.42,2.01,-3.31),.81)
     t.strut((-10.51,7.61,1.94),(-10.87,2.32,-3.69),1.63,ARMOR,n=16)
-    upright(t,[(-11.04,-2.86,-9,1.62,1.61),(-11.21,-.64,-7.74,2.65,2.47),
-               (-11.07,2.03,-5.81,2.61,2.36),(-10.74,3.24,-3.65,1.96,1.43)],TEAM)
+    upright(t,[(-11.04,-3.86,2.94,1.62,1.61),(-11.21,-2.64,2.24,2.65,2.47),
+               (-11.07,1.03,-1.81,2.61,2.36),(-10.74,3.24,-3.65,1.96,1.43)],TEAM)
+    t.mark(.02,.48,.22,.38,WHITE)
     for side in (-1,1):
-        t.strut((-11.21+side*.71,-2.01,-8.42),(-11.11+side*.91,-4.43,-10.48),
-                .87,ARMOR,.65,n=10)
-    # A large asymmetric projector carried in a two-sided wrist cradle.
-    t.strut((10.49,7.36,1.84),(12.42,3.74,4.91),2.12,DARK,n=16)
-    t.ram((9.14,7.61,2.11),(9.14,3.8,5.61),1.01)
+        t.strut((-11.21+side*.71,-3.01,2.42),(-11.11+side*.91,-5.43,4.48),
+                .87,ARMOR,.65,n=10,brace=True)
+    # The projecting arm pivots directly below the right shoulder.
+    t.strut((10.49,7.36,1.84),(12.42,4.87,.5),2.12,DARK,n=16)
+    t.ram((9.14,7.61,2.11),(9.14,4.73,.6),1.01)
     t.tube([(10.82,5.76,2.84),(14.54,5.19,.44),(14.22,3.26,-1.21),
             (13.64,2.27,1.39)],.58,BLACK,12)
-    p=t.child('pitch',(12.41,3.37,5.64))
+    preserve_limits(t)
+    fit(t,(.60,.67,.43),tree=False)
+    p=t.child('pitch',(7.19,3.07,.22))
     p.disc((0,0,0),3.38,8.54,DARK,'x',24)
     bearing(p,(4.04,0,0),1,3.01)
     p.strut((4,0,0),(5.93,0,0),.71,TEAM,n=8,brace=True)
@@ -244,6 +266,8 @@ def lynx():
         a=k*tau/6
         slide.strut((1.82*cos(a),1.82*sin(a),16.85),
                     (1.82*cos(a),1.82*sin(a),21.73),.22,NAVY,n=8)
+    fit(p,(.49,.5,.49),tree=False)
+    fit(slide,(.49,.5,.49))
     return m
 
 
@@ -257,8 +281,8 @@ def splayed_leg(root,i,hip,yaw,knee,toe):
 
 
 def harrow_leg(m,i,s,rank):
-    yaw=s*(pi/2-rank*(.89 if rank>0 else .69))
-    hip,knee,shoe=splayed_leg(m,i,(9.08*s,11.8,9.61*rank),yaw,
+    yaw=s*(pi/2-rank*.48)
+    hip,knee,shoe=splayed_leg(m,i,(5.35*s,11.8,5.03*rank),yaw,
                              (0,5.27,14.15),(0,-14.57,6.79))
     with frame(hip,(0,0,0),(0,yaw,0)):
         hip.disc((0,0,0),4.26,6.36,ARMOR,n=16)
@@ -356,6 +380,7 @@ def skirt(m,s):
             leaf.ram((k*3.59,-.62,1.6),(k*3.61,-4.39,16.6),.92)
     preserve_limits(leaf)
     leaf.child("edge1" if s<0 else "edge2",(s*23.96,-9.56,0))
+    fit(leaf,(.79,.91,.46))
 
 
 def harrow():
@@ -394,8 +419,9 @@ def harrow():
         skirt(m,s)
     m.disc((0,26.14,-1.32),14.81,2.18,DARK,n=40)
     m.disc((0,27.54,-1.32),14.42,.81,STEEL,n=40)
-    t=m.child('turret',(0,27.74,-1.32))
-    # Shallow armored cupola with the front cut away for the breech.
+    fit(m,(.79,.85,.61),tree=False)
+    t=m.child('turret',(0,23.58,-.81))
+    # A tall, rotating armored housing above the central load-bearing ring.
     t.disc((0,.57,0),15.58,2.21,NAVY,n=48)
     t.loft([(0,3.16,-17.41,7.76,2.82),(0,5.07,-13.91,13.82,5.33),
             (0,5.61,-6.37,16.72,5.79),(0,4.68,1.31,17.95,4.62),
@@ -440,8 +466,20 @@ def harrow():
                STEEL,n=6,bevel=0)
     t.box((-5.19,12.31,-6.37),(3.79,.31,1.47),ARMOR,.14)
     t.box((-5.19,12.54,-6.37),(2.34,.15,.46),GRAY,0)
-    t.strut((-7.58,10.36,-10.43),(-7.74,16.81,-11.94),.19,DARK,.66,8,brace=True)
-    p=t.child("pitch",(0,6.06,5.41))
+    # Roof-mounted optical station with recessed windows and a sprung mast.
+    t.loft([(0,10.81,-10.44,4.17,1.22),(0,12.06,-7.41,5.16,2.17),
+            (0,12.52,-1.38,5.31,2.46),(0,11.94,3.89,4.64,2.31)],ARMOR)
+    t.loft([(0,12.63,-8.16,3.28,1.21),(0,13.57,-5.68,4.96,1.92),
+            (0,13.81,1.51,4.72,1.94),(0,13.04,4.37,3.71,1.46)],WHITE)
+    t.mark(.02,.48,.32,.58,TEAM)
+    t.mark(.02,.48,.61,.65,ARMOR)
+    sight(t,(0,13.17,4.34),6.48)
+    t.disc((-6.71,12.2,-10.43),1.06,2.34,NAVY,n=12)
+    t.disc((-6.71,13.41,-10.43),.71,.43,STEEL,n=12)
+    t.strut((-6.71,13.41,-10.43),(-6.71,19.88,-10.84),.29,DARK,.66,8,brace=True)
+    preserve_limits(t)
+    fit(t,(.86,1.22,.86),tree=False)
+    p=t.child("pitch",(0,7.39,4.65))
     # A thick enclosed mantlet holds the raised siege sleeve above the hull.
     p.loft([(0,.31,-4.81,3.91,3.42),(0,0,1.88,5.29,5.53),
             (0,0,13.14,5.13,5.34),(0,0,21.37,4.55,4.66)],ARMOR)
@@ -467,40 +505,40 @@ def harrow():
         slide.strut((side*3.26,3.12,32.08),(side*3.31,3.09,39.29),.47,ARMOR,n=8)
         slide.box((side*5.07,.11,35.93),(.71,2.68,4.66),GRAY,.16)
     preserve_limits(slide)
+    fit(p,(.98,1.01,.83),tree=False)
+    fit(slide,(.98,1.01,.83))
     return m
 
 
 def locust_leg(m,i,s,rank):
-    # Long cambered lower links give this chassis a wide stance. The forward
-    # pair sit higher while the rear pair extend back for stability.
-    yaw=s*(pi/2-rank*(.62 if rank>0 else .98))
-    rise=6.19 if rank>0 else 4.53
-    reach=6.32 if rank>0 else 7.41
-    down=rise+5.89
-    outward=5.23 if rank>0 else 6.71
-    arm,knee,heel=splayed_leg(m,i,(4.34*s,7.04,4.78*rank),yaw,
+    # Equal radial travel on all three pairs. The middle links are mounted
+    # perpendicular to the body and form the outside edge of each tripod.
+    yaw=s*(pi/2-rank*.80)
+    rise,reach,down,outward=4.8,9.05,13.45,9.3
+    arm,knee,heel=splayed_leg(m,i,(4.1*s,9.8,2.48+7.07*rank),yaw,
                              (0,rise,reach),(0,-down,outward))
+    flank=s*(rank or 1)
     with frame(arm,(0,0,0),(0,yaw,0)):
         arm.disc((0,.12,0),1.48,2.61,ARMOR,n=16)
         arm.disc((0,1.41,0),1.26,.41,DARK,n=16)
         arm.strut((0,0,0),(0,rise,reach),.89,DARK,.69)
-        arm.ram((s*rank*.9,.12,.21),(s*rank*.91,rise-.42,reach+.31),.43)
-        arm.tube([(-s*rank*.83,.5,.1),(-s*rank*1.03,1.05,2.66),
-                  (-s*rank*1.07,rise-.54,reach+.44)],.25,BLACK,8)
+        arm.ram((flank*.9,.12,.21),(flank*.91,rise-.42,reach+.31),.43)
+        arm.tube([(-flank*.83,.5,.1),(-flank*1.03,1.05,2.66),
+                  (-flank*1.07,rise-.54,reach+.44)],.25,BLACK,8)
         # A split yoke transmits the load through both sides of each knee.
         with frame(arm,(0,0,0),(-atan2(rise,reach),0,0)):
             for side in (-1,1):
                 arm.loft([(side*.52,.59,.38,.42,.51),(side*.62,.89,2.66,.51,.76),
-                          (side*1.02,.48,6.81,.37,.59),(side*1.35,0,8.68,.33,.54)],
+                          (side*1.02,.48,6.81,.37,.59),(side*1.35,0,10.24,.33,.54)],
                          GRAY,12,.5)
     with frame(knee,(0,0,0),(0,yaw,0)):
         knee.disc((0,0,0),1.39,3.51,DARK,'x',18)
         for a in (-1,1):
             bearing(knee,(a*1.74,0,0),a,1.16)
         knee.strut((0,0,0),(0,-down,outward),.79,NAVY,.44)
-        knee.ram((s*rank*.57,-.34,-.98),(s*rank*.51,.96-down,outward-1.18),.43)
-        knee.tube([(-.61*s*rank,-.11,-1.23),(-.67*s*rank,-4.19,-.96),
-                   (-.49*s*rank,-down+3.09,outward-2.16),(0,-down,outward)],.18,BLACK,8)
+        knee.ram((flank*.57,-.34,-.98),(flank*.51,.96-down,outward-1.18),.43)
+        knee.tube([(-.61*flank,-.11,-1.23),(-.67*flank,-4.19,1.12),
+                   (-.49*flank,-down+3.09,outward-3.04),(0,-down,outward)],.18,BLACK,8)
         with frame(knee,(0,0,0),(atan2(down,outward),0,0)):
             length=(down**2+outward**2)**.5
             # Each narrow, swept strut ends in a tungsten ground spike.
@@ -526,21 +564,23 @@ def locust_leg(m,i,s,rank):
 
 def locust():
     m=Carapace()
-    for i in range(4):
-        locust_leg(m,i+1,(-1,1)[i%2],1-2*(i//2))
+    for i in range(6):
+        locust_leg(m,i+1,(-1,1)[i%2],1-i//2)
     # Exposed triangular truss joins each hip to the narrow central bus.
     m.loft([(0,7.06,-8.27,1.81,1.19),(0,7.34,-4.81,3.38,2.08),
-            (0,7.88,2.24,3.73,2.01),(0,7.33,7.01,1.81,1.21)],ARMOR,16,.47)
+            (0,7.88,2.24,3.73,2.01),(0,7.33,9.08,1.81,1.21)],ARMOR,16,.47)
     for side in (-1,1):
-        for row in (-1,1):
-            m.strut((0,7.41,0),(side*4.32,7.04,row*4.78),1.38,DARK,.82,12)
-            m.strut((0,7.16,row*5.88),(side*4.3,7.11,row*4.78),.86,ARMOR,1.01,12)
+        for row in (-1,0,1):
+            center=2.48+row*7.07
+            m.strut((0,7.41,center-2.7),(side*4.1,7.04,center),1.38,DARK,.82,12)
+            m.strut((0,7.16,center),(side*4.1,7.11,center),.86,ARMOR,1.01,12)
     m.loft([(0,6.13,-3.78,1.76,1.18),(0,6.51,2.67,3.43,1.74),
-            (0,6.76,6.81,2.53,1.14)],GRAY,16,.67)
-    sight(m,(0,7.14,7.22),3.52)
+            (0,6.76,8.88,2.53,1.14)],GRAY,16,.67)
+    sight(m,(0,7.14,9.29),3.52)
     m.disc((0,9.61,0),3.16,1.26,NAVY,n=24)
     m.disc((0,10.21,0),2.91,.49,STEEL,n=24)
-    t=m.child('turret',(0,10.44,0))
+    fit(m,(1,1,1),tree=False,lift=2.76)
+    t=m.child('turret',(0,13.20,0))
     # Elevated energy buffer balanced against the forward forks. A dark gap
     # below the bow highlights the transition to the leg assembly.
     t.loft([(0,4.67,-11.21,2.44,1.94),(0,2.81,-5.44,2.61,2.33),
@@ -581,7 +621,8 @@ def locust():
         t.mark(.01,.49,.29,.53,NAVY)
         t.mark(.03,.47,.57,.61,GOLD)
         bearing(t,(s*4.37,3.81,1.92),s,1.51)
-    p=t.child("pitch",(0,3.81,1.92))
+    fit(t,(1.12,.73,1.04),tree=False)
+    p=t.child("pitch",(0,2.78,1.99))
     p.disc((0,0,0),2.36,6.68,ARMOR,'x',24)
     p.disc((0,0,1.61),3.21,5.49,DARK,'z',24)
     for z,r,h,c in [(3.11,3.43,.62,STEEL),(4.36,3.61,1.17,WHITE),
@@ -625,6 +666,8 @@ def locust():
         fork.disc((s*1.89,0,24.91),.57,.39,LIGHT,'z',16,bevel=0)
     anchor_rim(fork)
     fork.child('muzzle',(0,0,25.16))
+    fit(p,(.8,.79,.69),tree=False)
+    fit(fork,(.8,.79,.69))
     return m
 
 

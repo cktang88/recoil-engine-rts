@@ -93,27 +93,29 @@ local function valid(x,z)
 end
 local function snap(x) return math.floor(x/spacing+.5)*spacing end
 
-function works.start(t,kind,x,z,ex,ez)
+-- Pure planning pass shared between the unsynced brush and the simulation.
+-- Only the simulation may accept a plan and charge the player.
+local function plan(t,kind,x,z,ex,ez,active)
     if kind~="raise" and kind~="lower" and kind~="level" and kind~="ramp" then
-        return false,"INVALID TOOL"
+        return nil,"INVALID TOOL"
     end
     if kind~="ramp" then ex,ez=x,z end
-    if not valid(x,z) or not valid(ex,ez) then return false,"OUTSIDE BUILD AREA" end
-    if t.cash<works.cost then return false,"INSUFFICIENT ALLOY" end
+    if not valid(x,z) or not valid(ex,ez) then return nil,"OUTSIDE BUILD AREA" end
+    if t.cash<works.cost then return nil,"INSUFFICIENT ALLOY" end
     x,z,ex,ez=snap(x),snap(z),snap(ex),snap(ez)
     local length2=(ex-x)^2+(ez-z)^2
     if kind=="ramp" and (length2<works.minLength^2 or length2>works.maxLength^2) then
-        return false,"RAMP LENGTH 96 - 512"
+        return nil,"RAMP LENGTH 96 - 512"
     end
     local job={x=x,z=z,ex=ex,ez=ez,kind=kind,team=t.team,length2=length2,
                points={},remaining=2*works.seconds}
-    for _,other in ipairs(jobs) do
-        if overlaps(job,other) then return false,"SITE BUSY" end
+    for _,other in ipairs(active) do
+        if overlaps(job,other) then return nil,"SITE BUSY" end
     end
     local sites,allowed=foundations(job)
-    if not allowed then return false,"MOVE A GROUND UNIT CLOSER" end
+    if not allowed then return nil,"MOVE A GROUND UNIT CLOSER" end
     for _,site in ipairs(sites) do
-        if project(job,site.x,site.z)<=site.r then return false,"PROTECTED FOUNDATION" end
+        if project(job,site.x,site.z)<=site.r then return nil,"PROTECTED FOUNDATION" end
     end
     local center=Spring.GetGroundHeight(x,z)
     local rise=Spring.GetGroundHeight(ex,ez)-center
@@ -121,7 +123,8 @@ function works.start(t,kind,x,z,ex,ez)
         for a=min(x,ex)-radius,max(x,ex)+radius,spacing do
             local h=Spring.GetGroundHeight(a,b)
             local key=b*(Game.mapSizeX+1)+a
-            local base=original[key] and original[key].h or h
+            local base=Spring.GetGroundOrigHeight and Spring.GetGroundOrigHeight(a,b)
+                or (original[key] and original[key].h) or h
             local dist,f=project(job,a,b)
             local u=max(0,min(1,(radius-dist)/(radius-32)))
             local delta=center+rise*f-h
@@ -138,12 +141,32 @@ function works.start(t,kind,x,z,ex,ez)
     smooth(job)
     for _,p in ipairs(job.points) do
         if math.abs(p.goal-p.h)>.01 then
-            jobs[#jobs+1]=job
-            t.cash=t.cash-works.cost
-            return true,"STARTED"
+            return job
         end
     end
-    return false,"NO TERRAIN CHANGE"
+    return nil,"NO TERRAIN CHANGE"
+end
+
+-- A separate LuaUI state cannot see the simulation's local job table.
+function works.preview(t,kind,x,z,ex,ez)
+    local active={}
+    local read=Spring.GetGameRulesParam
+    for i=1,(read and read("earthCount") or 0) do
+        local pre="earth"..i
+        local ax,az,bx,bz=read(pre.."x"),read(pre.."z"),read(pre.."ex"),read(pre.."ez")
+        if ax and az and bx and bz then
+            active[#active+1]={x=ax,z=az,ex=bx,ez=bz,length2=(bx-ax)^2+(bz-az)^2}
+        end
+    end
+    return plan(t,kind,x,z,ex,ez,active)
+end
+
+function works.start(t,kind,x,z,ex,ez)
+    local job,reason=plan(t,kind,x,z,ex,ez,jobs)
+    if not job then return false,reason end
+    jobs[#jobs+1]=job
+    t.cash=t.cash-works.cost
+    return true,"STARTED"
 end
 
 local function advance(job)

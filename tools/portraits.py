@@ -49,7 +49,7 @@ def mesh(name):
         if label=='turret':
             tr=tr @ Matrix.Rotation(-.23 if name=="lance" else .04,4,'Y')
         if label=='pitch':
-            tr=tr @ Matrix.Rotation({'lance':-.36,'breaker':-.46}.get(name,-.07),4,'X')
+            tr=tr @ Matrix.Rotation({'lance':-.36,'breaker':-.16,'lynx':1.18}.get(name,-.07),4,'X')
         start=len(verts)
         for i in range(nv):
             v=unpack_from('<8f',data,vs+32*i)

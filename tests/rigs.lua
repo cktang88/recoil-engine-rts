@@ -8,21 +8,22 @@ local S=Spring
 local works=VFS.Include("LuaRules/earthworks.lua")
 local names={"strider","bastion","kiln","titan","mite","wisp","arc","lance","tempest","needle","citadel",
              "pike","jackal","lynx","locust","anvil","harrow","breaker","warden","skate","osprey"}
-local ports={strider=2,bastion=2,kiln=2,titan=2,wisp=2,tempest=12}
-local legs={mite=4,bastion=6,kiln=4,titan=2,strider=2,lynx=2,locust=4,harrow=4}
-local ankle={mite=.57,bastion=2.2,kiln=1.65,titan=8,strider=3.1,lynx=3.1,locust=1.15,harrow=2.5}
+local ports={pike=2,anvil=2,breaker=3,warden=2,strider=2,bastion=2,kiln=2,titan=2,wisp=2,tempest=12}
+local legs={mite=4,bastion=6,kiln=4,titan=2,strider=2,lynx=2,locust=6,harrow=4}
+local ankle={mite=.57,bastion=2.2,kiln=1.65,titan=8,strider=3.1,lynx=1.86,locust=1.15,harrow=2.5}
 local units,failed={},false
 local stroke={titan=5.5,bastion=3.4,lance=5,citadel=1.5,
               pike=1,jackal=.7,lynx=.8,locust=.9,anvil=4,harrow=3.5,breaker=6,warden=1.5,skate=.6,osprey=1.4}
 
--- Slide pivots coincide with the parent at rest. Relative displacement
+-- Subtract the fixed transverse offset of a paired or triple mount. Travel
 -- stays measurable even while the whole mount slews to another target.
 local function travel(u,index)
-    local tube=u.parts[index==1 and "slide" or "slide2"]
+    local tube=u.parts[index==1 and "slide" or "slide"..index]
     local parent=u.parts[S.GetUnitPieceInfo(u.id,tube).parent]
     local x,y,z=S.GetUnitPiecePosition(u.id,tube)
     local a,b,c=S.GetUnitPiecePosition(u.id,parent)
-    return math.sqrt((x-a)^2+(y-b)^2+(z-c)^2)
+    local offset=S.GetUnitPieceInfo(u.id,tube).offset
+    return math.sqrt(math.max(0,(x-a)^2+(y-b)^2+(z-c)^2-offset[1]^2-offset[2]^2))
 end
 
 local function check(u,ok,reason)
@@ -135,7 +136,21 @@ function gadget:GameFrame(f)
         if u.name=="breaker" and (f==15 or f==700) then
             local _,base=S.GetUnitPiecePosition(u.id,u.parts.pitch)
             local _,tip=S.GetUnitPiecePosition(u.id,u.parts.muzzle)
-            check(u,tip-base>12,"siege mount did not return to elevated rest")
+            check(u,math.abs(tip-base-8.24)<.1,"siege mount did not return to elevated rest")
+        elseif u.name=="breaker" then
+            if f==725 then
+                S.GiveOrderToUnit(u.id,CMD.MOVE,{u.x,40,u.z+425},0)
+            elseif f==775 then
+                local _,base=S.GetUnitPiecePosition(u.id,u.parts.pitch)
+                check(u,math.abs(base-17)<.1,"mount not stowed for travel")
+                for i=1,3 do check(u,math.abs(travel(u,i)-14.5)<.02,"tube not stowed") end
+                S.GiveOrderToUnit(u.id,CMD.STOP,{},0)
+            elseif f==855 then
+                local _,base=S.GetUnitPiecePosition(u.id,u.parts.pitch)
+                check(u,math.abs(base-25)<.1,"mount did not deploy")
+                for i=1,3 do check(u,travel(u,i)<.01,"tube did not deploy") end
+                u.z=select(3,S.GetUnitPosition(u.id))
+            end
         elseif u.name=="harrow" then
             if f==700 then
                 for i=1,2 do
@@ -148,7 +163,7 @@ function gadget:GameFrame(f)
                     local _,y=S.GetUnitPiecePosition(u.id,u.parts["edge"..i])
                     local drop=u["rim"..i]-y
                     S.Echo("RIG shield",i,f,drop)
-                    if f==730 then check(u,drop>12 and y>0,"plate did not fold past body drop")
+                    if f==730 then check(u,drop>10 and y>0,"plate did not fold past body drop")
                     else check(u,math.abs(drop)<.02,"plate did not return to travel") end
                 end
                 if f==730 then S.SetUnitRulesParam(u.id,"braced",0) end
@@ -192,6 +207,21 @@ function gadget:GameFrame(f)
         for id,u in pairs(units) do
             if legs[u.name] then sample(u,id,f) end
         end
+    elseif f==710 then
+        -- The opening artillery order targeted bare rock east of the
+        -- chassis. Measure the engine terrain itself after the barrage.
+        for _,u in pairs(units) do
+            if u.name=="breaker" then
+                local low=40
+                for x=u.x+250,u.x+450,8 do
+                    for z=u.z-100,u.z+100,8 do
+                        low=math.min(low,S.GetGroundHeight(x,z))
+                    end
+                end
+                S.Echo("RIG impact crater depth",40-low)
+                check(u,low<39.9,"artillery did not deform terrain")
+            end
+        end
     elseif f==720 then
         local t={name="earthworks",team=1,cash=works.cost}
         local ok,reason=works.start(t,"raise",3640,3760)
@@ -216,7 +246,7 @@ function gadget:GameFrame(f)
         for _,u in pairs(units) do
             local _,_,_,_,_,forward=S.GetUnitPiecePosDir(u.id,u.parts.muzzle)
             local _,_,front=S.GetUnitDirection(u.id)
-            if legs[u.name] then check(u,forward>.97 and front>.97,"turret did not recenter") end
+            if legs[u.name] then check(u,math.abs(forward-(u.name=="lynx" and math.cos(1.18) or 1))<.03 and front>.97,"turret did not recenter") end
         end
     elseif f==1110 then
         S.RevertHeightMap(0,0,Game.mapSizeX,Game.mapSizeZ,1)

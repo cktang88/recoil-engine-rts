@@ -53,28 +53,28 @@ unit("tempest","Barrage carrier","Heavy",260,15,42,42,
 unit("titan","Breakthrough mech","Colossal",560,27,57,121,
   "Twin heavy salvos. Slow and vulnerable to flanks.",400,-448,57,249,2.045,-2.53)
 
-unit("pike","Pursuit tank","Light",72,5,20,17,
-  "Quick laser passes. Chase retreating armor.",-165,-269,9,88,2.13,-1.06,7)
-unit("jackal","Thermal car","Light",55,4,19,18,
-  "Rush into heat range before the enemy can reload.",-158,0,11,83,2.10,-1.12,4)
-unit("lynx","Raider mech","Light",39,3,17,39,
-  "Fast burst fire. Raid unguarded mines.",-155,220,22,99,2.07,-1.14,13)
-unit("locust","Shock spider","Light",90,6,18,21,
-  "Stun a pack to open a path for raiders.",-298,-165,11,87,2.22,-1.10,6)
+unit("pike","Pursuit tank","Light",72,5,18,13,
+  "Quick laser passes. Chase retreating armor.",-165,-269,7,63,2.13,-1.06,.5)
+unit("jackal","Thermal car","Light",55,4,19,17,
+  "Rush into heat range before the enemy can reload.",-158,0,9,78,2.10,-1.12,1)
+unit("lynx","Raider mech","Light",39,3,12,29,
+  "Fast burst fire. Raid unguarded mines.",-155,220,14,60,2.07,-1.14,1)
+unit("locust","Shock spider","Light",90,6,24,22,
+  "Stun a pack to open a path for raiders.",-298,-165,11,88,2.22,-1.10,2)
 
-unit("anvil","Assault tank","Heavy",255,14,36,32,
-  "Lead a charge. Absorb fire for lighter escorts.",-312,175,17,166,2.15,-1.11,18)
-unit("harrow","Riot spider","Heavy",295,17,34,40,
-  "Hold for 2s to brace and take 30% less damage.",-480,-180,21,153,2.19,-1.13,10)
-unit("breaker","Barrage gun","Superheavy",405,22,46,42,
-  "Saturate a distant position. Needs a screen.",-483,165,30,198,2.16,-1.22,16)
-unit("warden","Flak carrier","Medium",140,8,31,39,
-  "Prioritizes aircraft. Escort the slow siege line.",-184,411,21,151,2.12,-1.31,12)
+unit("anvil","Assault tank","Heavy",255,14,26,25,
+  "Lead a charge. Absorb fire for lighter escorts.",-312,175,13,101,2.15,-1.11,2)
+unit("harrow","Riot spider","Heavy",295,17,32,44,
+  "Hold for 2s to brace and take 30% less damage.",-480,-180,22,122,2.19,-1.13,7)
+unit("breaker","Barrage gun","Superheavy",405,22,29,29,
+  "Saturate a distant position. Needs a screen.",-483,165,15,119,2.16,-1.22,2)
+unit("warden","Flak carrier","Medium",140,8,23,40,
+  "Prioritizes aircraft. Escort the slow siege line.",-184,411,20,102,2.12,-1.31,8)
 
-unit("skate","Missile hover","Light",118,7,25,19,
-  "Launch a tracking rocket, then pull back.",-167,-437,11,105,2.17,-1.16,2)
-unit("osprey","Gunship","Heavy",305,17,41,29,
-  "Sustained fire from above. Keep clear of flak.",-269,20,15,157,2.14,-1.04,3)
+unit("skate","Missile hover","Light",118,7,22,27,
+  "Launch a tracking rocket, then pull back.",-167,-437,15,84,2.17,-1.16,1)
+unit("osprey","Gunship","Heavy",305,17,33,25,
+  "Sustained fire from above. Keep clear of flak.",-269,20,13,143,2.14,-1.04,1)
 
 roster.arc.air,roster.osprey.air=true,true
 
