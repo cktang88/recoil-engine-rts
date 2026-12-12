@@ -21,6 +21,15 @@ The check uses a separate configuration. Look for `Graphical skirmish passed.` i
 
 Start at `MacRenderScale = 1` and `LoadingMT = 0` in `caldera.cfg`. The former reduces Retina memory pressure. The latter avoids a [loading crash](https://github.com/beyond-all-reason/RecoilEngine/issues/3778). To try sharper text after a stable match, set `MacRenderScale = 1.5` while the game is closed. The upstream BAR benchmark exceeded 11 GiB at scale 2. Caldera has different assets and no Mac benchmark yet.
 
+## Four Mac port options
+
+| Project | Graphics approach | Fit for Caldera Command |
+| --- | --- | --- |
+| [Recoil macOS integration](https://github.com/beyond-all-reason/RecoilEngine/pull/3271) | Mesa Zink → KosmicKrisp → Metal | **Selected for the experimental launcher.** The [community build](https://github.com/tomjn/RecoilEngine/releases/tag/macos-2026.09.03-test1) matches Recoil 2026.09.03 and preserves our OpenGL rendering path. |
+| [RecoilEngine Apple Silicon](https://github.com/benbreen/RecoilEngine-AppleSilicon) | Mesa Zink → KosmicKrisp → Metal | Useful reference for deterministic math and packaging. Its documented engine version predates Caldera's pinned release. |
+| [BAR Apple Silicon](https://github.com/yeojuny/bar-lobby-apple-silicon) | Mesa Zink → MoltenVK → Metal | An alternative Vulkan-to-Metal implementation with a BAR-specific launcher and different engine versions. |
+| [BAR Metal4](https://github.com/yeojuny/BAR-Metal4) | Direct Metal 4 rendering | Its [rendering adapters](https://github.com/beyond-all-reason/RecoilEngine/issues/3618) target BAR. Caldera's custom shaders and Lua rendering would need separate integration. |
+
 ## Why use this port?
 
 Caldera's eight shader files and one inline vertex shader use GLSL 150 compatibility. The HUD and model renderer depend on functions including `gl.BeginEnd`, `gl.UnitPiece`, `gl.CopyToTexture` and `gl.RenderToTexture`. Apple's legacy OpenGL implementation offers core profiles for modern contexts. It cannot supply the compatibility profile these shaders expect. [GLFW's macOS notes](https://www.glfw.org/docs/latest/compat_guide.html#compat_osx) and [Recoil's context setup](https://github.com/beyond-all-reason/RecoilEngine/blob/2026.09.03/rts/Rendering/GlobalRendering.cpp) describe the mismatch.
@@ -29,13 +38,7 @@ The [MacEGLBridge integration](https://github.com/beyond-all-reason/RecoilEngine
 
 The [source build guide](https://github.com/tomjn/RecoilEngine/blob/40c5c99fc4962e96f90af4c31859c937bb3c22be/coding-agents/MACOS_BUILD.md) mentions macOS 15. The downloaded `spring`, `spring-headless` and bundled KosmicKrisp dylib all declare a macOS 26.0 deployment target in their Mach-O `LC_BUILD_VERSION` records. This determines the launcher's minimum. Supporting an earlier OS requires a separate build and validation of its entire dependency chain.
 
-| Other work reviewed | Relevance |
-| --- | --- |
-| [Upstream packaging](https://github.com/beyond-all-reason/RecoilEngine/pull/3544) and [Metal presentation](https://github.com/beyond-all-reason/RecoilEngine/pull/3780) | Track these for future official packages, signing and performance improvements. |
-| [benbreen's Apple Silicon port](https://github.com/benbreen/RecoilEngine-AppleSilicon) | Useful for deterministic math and packaging. The documented base is older than Caldera's pinned release. |
-| [BAR Apple Silicon with MoltenVK](https://github.com/yeojuny/bar-lobby-apple-silicon) | Alternative translation path with BAR-specific launcher integration and different engine versions. |
-| [BAR Metal4](https://github.com/yeojuny/BAR-Metal4) and [its engine discussion](https://github.com/beyond-all-reason/RecoilEngine/issues/3618) | Direct Metal rendering using adapters for BAR. Caldera's custom shaders and Lua rendering need their own compatibility work. |
-| [Original Spring](https://github.com/spring/spring) | Contains older Mac bundle support. Switching engines would require revalidating the Recoil API, game scripts and graphics. |
+Related work includes [upstream packaging](https://github.com/beyond-all-reason/RecoilEngine/pull/3544), [Metal presentation](https://github.com/beyond-all-reason/RecoilEngine/pull/3780) and [Spring's older Mac bundle support](https://github.com/spring/spring). Switching to Spring would require revalidating the Recoil API, game scripts and graphics.
 
 ## Effort and release gates
 
