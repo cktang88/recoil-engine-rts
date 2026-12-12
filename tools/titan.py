@@ -324,8 +324,9 @@ def titan():
         leg(root,i,s)
         shoulders(t,s)
         maintenance(t,s)
-        outboard(p,s)
-        p.child('muzzle' if i==1 else 'muzzle2',(41*s,0,55.4))
+        arm=p.swivel(s,(41*s,0,0))
+        outboard(arm,s)
+        arm.child('muzzle' if i==1 else 'muzzle2',(41*s,0,55.4))
     return root
 
 

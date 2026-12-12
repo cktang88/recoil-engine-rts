@@ -33,9 +33,9 @@ local function equip(unit,kind,range,damage,period,area,color,sound,opts)
   unit.sfxTypes={explosionGenerators={"custom:muzzle_"..id,id=="citadel" and "custom:meltdown" or (id=="titan" or id=="lance" or id=="bastion") and "custom:backblast" or nil}}
   unit.weaponDefs={ emitter={
     name="Armament",weaponType=kind,turret=true,range=range,
-    damage={default=damage},reloadtime=period,areaOfEffect=area,
+    fireTolerance=1820,damage={default=damage},reloadtime=period,areaOfEffect=area,
     avoidFriendly=false,avoidFeature=false,collideFriendly=false,collideFeature=false,
-    collideNeutral=false,noSelfDamage=true,impulseFactor=0,craterMult=0,
+    collideNeutral=false,noSelfDamage=true,impulseFactor=0,craterMult=artillery and .3 or area>=40 and .1 or 0,
     rgbColor=color, rgbColor2="1 0.97 0.87",
     thickness=beam and 1.5 or 1.9,coreThickness=0.47,
     weaponVelocity=artillery and 390 or 820, duration=.065,
@@ -49,7 +49,9 @@ local function equip(unit,kind,range,damage,period,area,color,sound,opts)
   }}
   for k,v in pairs(opts or {}) do unit.weaponDefs.emitter[k]=v end
   local groundOnly=artillery or id=="mite" or id=="kiln" or id=="tempest"
-  unit.weapons={{def="emitter",onlyTargetCategory=groundOnly and "SURFACE" or "FLEET"}}
+  -- Recoil otherwise keeps firing an old burst through a target reversal.
+  unit.weapons={{def="emitter",onlyTargetCategory=groundOnly and "SURFACE" or "FLEET",
+                 fastQueryPointUpdate=true,burstControlWhenOutOfArc=1}}
 end
 equip(chassis("wisp","Wisp",2,350,132,"27 19 27"),"LaserCannon",245,17,.47,12,"1 .79 .35","pulse",
   {burst=2,burstRate=.085,thickness=1.1,weaponVelocity=1030,duration=.03,soundStartVolume=1.6})

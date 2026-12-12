@@ -344,9 +344,9 @@ def bastion():
     carapace(turret)
     pitch=turret.child('pitch',(0,7.63,0))
     for s in (-1,1):
-        emitter(pitch,s)
-    pitch.child('muzzle',(17.4,0,31.9))
-    pitch.child('muzzle2',(-17.4,0,31.9))
+        arm=pitch.swivel(s,(s*17.4,0,0))
+        emitter(arm,s)
+        arm.child('muzzle' if s>0 else 'muzzle2',(s*17.4,0,31.96))
     return model
 
 

@@ -11,6 +11,15 @@ local wakes=VFS.Include("LuaUI/wakes.lua")
 local wreckage=VFS.Include("LuaUI/wreckage.lua")
 local energy=VFS.Include("LuaUI/energy.lua")
 local cfg = VFS.Include("config.lua")
+local works=VFS.Include("LuaRules/earthworks.lua")
+local terrainTools={
+  raise="Build up an embankment",
+  lower="Excavate a depression",
+  level="Grade the area to the center height",
+  ramp="Drag between elevations to cut a ramp",
+}
+local needleMap=Game.mapName:lower():find("needle",1,true)~=nil
+local earthSerial=0
 local units = cfg.units
 local names,tips,fleet={},{},{}
 for i,name in ipairs(units) do
@@ -226,6 +235,7 @@ local function hideDefaultUI()
 end
 hideDefaultUI()
 function GameStart()
+  S.Echo("CALDERA battlefield",Game.mapName)
   ready=true
   song()
   S.Echo("CALDERA command online")
@@ -245,6 +255,7 @@ function Update(dt)
     playing=running
     factoryIndex,placement,buildResult=0,nil,rule("buildResult")
     readyFactories={}
+    earthSerial=rule("earthSerial")
     inspect(preview)
     clean=false
     if slow then setSlow(false) end
@@ -277,6 +288,11 @@ function Update(dt)
     buildResult=rule("buildResult")
     local pad=cfg.pads[rule("buildSite")]
     notify(pad and pad.kind:upper().."    /    CONSTRUCTION STARTED" or "BUILD FAILED    /    CHECK SITE AND ALLOY")
+  end
+  if playing and earthSerial~=rule("earthSerial") then
+    earthSerial=rule("earthSerial")
+    notify(rule("earthResult"),"click")
+    S.Echo("CALDERA terrain order",rule("earthResult"))
   end
   local result=rule("winner",-1)
   if result~=winner then
@@ -492,8 +508,16 @@ local function opening()
   text("01     /     SKIRMISH",x+54,y+191,19,gold)
   text("CALDERA",x-4,y+122,115,bright)
   text("C  O  M  M  A  N  D",x+2,y+62,38,bright)
-  text("CALDERA BASIN",x,y+21,18,gold)
-  text("05  RELAYS    /    1  v  1",x+164,y+21,18,dim)
+  local switch=hit(x,y+2,402,37,function()
+    if not ready then return end
+    local nextMap=needleMap and "Caldera" or "Needle Pass"
+    local script=VFS.LoadFile("LuaUI/skirmish.txt")
+    ready=false
+    S.Reload((script:gsub("MapName=[^;]+;","MapName="..nextMap..";")))
+  end)
+  box(x,y+3,402,35,switch and steel or ink)
+  text(needleMap and "NEEDLE PASS" or "CALDERA BASIN",x+12,y+21,18,gold)
+  text("CHANGE MAP   >",x+388,y+21,16,switch and bright or dim,"r")
   text("Hold three relays to score. Reach 480 points",x,y-26,23,bright,nil,true)
   text("or destroy the enemy Citadel.",x,y-54,23,bright,nil,true)
   for i,option in ipairs({"patrol","armada","legion"}) do
@@ -541,6 +565,7 @@ local function guide()
     {"BUILD","Choose a structure, then a pad at home or a held relay."},
     {"POWER","Add generators to prevent slowdowns on a full grid."},
     {"FACTORIES","Click a factory to manage its queue, plan and rally."},
+    {"TERRAIN","Click near allies to dig or raise land. Drag to ramp."},
     {"B   /   RIGHT CLICK","Cycle build tabs. Right-click a card to select its class."},
     {"1  2  3  4  5","Secure territory, guard, strike, recall or hold position."},
     {"AUTONOMY","Orders affect the whole fleet unless you select a squad."},
@@ -554,8 +579,8 @@ local function guide()
     {"ESC   /   H","Pause or open this guide."},
   }
   for i,row in ipairs(rows) do
-    text(row[1],x+34,y+510-i*25,17,cyan)
-    text(row[2],x+198,y+510-i*25,18,bright,nil,true)
+    text(row[1],x+34,y+512-i*23,17,cyan)
+    text(row[2],x+198,y+512-i*23,18,bright,nil,true)
   end
   button(x+34,y+26,632,43,"BACK",function() help=false end,true)
 end
@@ -605,7 +630,7 @@ end
 local function tacticalMap()
   local size=206
   panel(18,18,size+12,size+12)
-  image("field.jpg",24,24,size,size,.64)
+  image(needleMap and "needlepass.jpg" or "field.jpg",24,24,size,size,.69)
   for j=1,3 do
     box(24,24+j*size/4,size,1,bright,.13)
     box(24+j*size/4,24,1,size,bright,.13)
@@ -739,6 +764,18 @@ end
 local function controls()
   local x=248
   local w=(W-275)*.47
+  panel(18,237,218,36)
+  text("TERRAIN",33,255,17,bright)
+  text(works.cost.." ALLOY",220,255,16,rule("cash0")>=works.cost and cyan or red,"r")
+  local span=(w+6)/4
+  for i,tool in ipairs({"raise","lower","level","ramp"}) do
+    button(x+(i-1)*span,237,span-6,36,tool:upper(),function()
+      if placement==tool then placement=nil return end
+      if rule("cash0")<works.cost then notify("NEED "..works.cost.." ALLOY") return end
+      placement=tool
+      sound("click")
+    end,placement==tool,terrainTools[tool].."   /   "..works.seconds.."s   /   Near friendly ground forces")
+  end
   structures(x,w)
   panel(x,18,w,146)
   local label="ENTIRE FLEET"
@@ -896,7 +933,18 @@ local function overhead()
       end
     end
   end
-  if drag and drag.b==1 then
+  for i=1,rule("earthCount") do
+    local pre="earth"..i
+    local a,b=rule(pre.."x"),rule(pre.."z")
+    local x,y,z=S.WorldToScreenCoords(a,S.GetGroundHeight(a,b)+34,b)
+    if z>0 and z<1 then
+      x,y=x/scale,y/scale
+      box(x-46,y-12,92,24,BG,.94)
+      text(rule(pre.."kind"):upper(),x,y+1,15,gold,"c")
+      box(x-46,y-12,92*(1-rule(pre.."remaining")/(works.seconds*2)),3,gold)
+    end
+  end
+  if drag and drag.b==1 and not drag.earth then
     local x,y=drag.x/scale,drag.y/scale
     box(x,y,mx-x,my-y,cyan,.11)
     color(cyan,.95)
@@ -937,7 +985,11 @@ function battlefield()
     box(18,H-139,155,28,BG,.92)
     text("SLOW   0.25x     /     T",30,H-125,16,cyan)
   end
-  if placement then
+  if terrainTools[placement] then
+    local tip=placement=="ramp" and "DRAG 96 - 512 TO JOIN HEIGHTS" or "CLICK GROUND TO "..placement:upper()
+    box(W/2-325,H-133,650,34,BG,.94)
+    text(tip.."    /    WITHIN "..works.range.." OF GROUND FORCES    /    ESC",W/2,H-116,16,gold,"c")
+  elseif placement then
     box(W/2-271,H-133,542,34,BG,.9)
     text(placement=="rally" and "CLICK TERRAIN TO SET RALLY    /    ESC CANCELS" or
       placement:upper().."    /    CLICK A GOLD SITE    /    ESC CANCELS",W/2,H-116,17,gold,"c")
@@ -965,7 +1017,7 @@ end
 
 function MousePress(x,y,b)
   mx,my=x/scale,y/scale
-  if b==3 and placement and not paused then placement=nil return true end
+  if b==3 and placement and not paused then placement,drag=nil,nil return true end
   if clean and playing and b~=2 then return true end
   for i=#buttons,1,-1 do
     local r=buttons[i]
@@ -977,6 +1029,10 @@ function MousePress(x,y,b)
   if not playing and not help then drag={b=0,x=x,y=y} return true end
   if help or paused or winner>=0 then return true end
   local p,map=fieldPoint(x,y)
+  if terrainTools[placement] and p and b==1 and not map and my>274 then
+    drag={earth=placement,p=p,b=b}
+    return true
+  end
   if placement=="rally" and p and b==1 then
     command(string.format("rally %d %d",p[1],p[3]))
     placement=nil
@@ -985,7 +1041,7 @@ function MousePress(x,y,b)
   end
   if map and b==1 then focus(p[1],p[3]) return true end
   if placement and b==1 then return true end
-  if not clean and (my<232 or (my<274 and mx>248+(W-275)*.47)) and not map then return true end
+  if not clean and my<274 and not map then return true end
   drag={b=b,x=x,y=y,p=p,map=map}
   return true
 end
@@ -1008,6 +1064,14 @@ function MouseRelease(x,y,b)
     return
   end
   if not d or d.b~=b then return end
+  if d.earth then
+    local p,map=fieldPoint(x,y)
+    if p and not map and placement==d.earth and not paused and y/scale>274 then
+      send(string.format("terrain %s %d %d %d %d",d.earth,d.p[1],d.p[3],p[1],p[3]))
+    end
+    placement=nil
+    return
+  end
   local moved=math.abs(x-d.x)+math.abs(y-d.y)>9
   if b==1 then
     local ids={}
@@ -1061,7 +1125,7 @@ function MouseWheel(up)
 end
 
 function KeyPress(key,mods,repeating)
-  if key==27 and placement and not paused then placement=nil return true end
+  if key==27 and placement and not paused then placement,drag=nil,nil return true end
   if key==118 or key==104 then placement=nil end
   if key==118 and not paused and not help and winner<0 then
     if not repeating then clean,drag,buttons=not clean,nil,{} end
@@ -1148,6 +1212,38 @@ function DrawWorld()
   for i,pad in ipairs(cfg.pads) do
     if available(i,pad) then ring(pad.x,pad.z,cfg.industry[pad.kind].radius,gold,.94) end
     if factoryIndex==i then ring(pad.x,pad.z,96,cyan,.92) end
+  end
+  for i=1,rule("earthCount") do
+    local pre="earth"..i
+    local x,z=rule(pre.."x"),rule(pre.."z")
+    ring(x,z,works.radius,gold,.64)
+    if rule(pre.."kind")=="ramp" then ring(rule(pre.."ex"),rule(pre.."ez"),works.radius,gold,.64) end
+  end
+  if terrainTools[placement] then
+    local p,map=fieldPoint(S.GetMouseState())
+    if p and not map and my>274 then
+      local a=drag and drag.earth and drag.p or p
+      local x,z=a[1],a[3]
+      local valid=false
+      for _,id in ipairs(S.GetUnitsInCylinder(x,z,works.range,0)) do
+        if not UnitDefs[S.GetUnitDefID(id)].canFly then valid=true break end
+      end
+      local length=math.sqrt((x-p[1])^2+(z-p[3])^2)
+      if placement=="ramp" and drag and drag.earth then
+        valid=valid and length>=works.minLength and length<=works.maxLength
+        local c=valid and gold or red
+        ring(p[1],p[3],works.radius,c,.8)
+        color(c)
+        gl.BeginEnd(GL.LINE_STRIP,function()
+          for j=0,16 do
+            local a,b=x+(p[1]-x)*j/16,z+(p[3]-z)*j/16
+            gl.Vertex(a,S.GetGroundHeight(a,b)+4,b)
+          end
+        end)
+      end
+      ring(x,z,works.radius,valid and gold or red,.98)
+      ring(x,z,works.range,valid and cyan or red,.38)
+    end
   end
   if production("rx")>0 then
     local x,z=production("rx"),production("rz")

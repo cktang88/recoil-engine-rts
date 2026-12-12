@@ -266,9 +266,14 @@ def tempest():
     cradle(turret)
     pitch = turret.child('pitch', (0, 13.21, 0))
     for side in (-1, 1):
-        with frame(pitch, (16.1*side, 0, 0), (-.2, 0, 0)):
+        # Elevation belongs to the animated joint so the wells and the
+        # emission axes track together. Alternate banks, then rows.
+        with frame(pitch, (16.1*side, 0, 0)):
             pod(pitch, side)
-            pitch.child('muzzle' if side > 0 else 'muzzle2', (0, 0, 19.5))
+            for row, y in enumerate((3.14, -3.14)):
+                for col, x in enumerate((-6.1, 0, 6.1)):
+                    index = 6*row + 2*col + (1 if side > 0 else 2)
+                    pitch.child('muzzle' if index == 1 else f'muzzle{index}', (x, y, 17.91))
     return root
 
 

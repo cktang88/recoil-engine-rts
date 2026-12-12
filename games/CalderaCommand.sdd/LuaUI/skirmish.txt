@@ -1,7 +1,7 @@
 [GAME]
 {
   GameType=Caldera Command 1.0;
-  MapName=Caldera;
+  MapName=Needle Pass;
   MyPlayerName=Marshal;
   IsHost=1;
   HostIP=127.0.0.1;

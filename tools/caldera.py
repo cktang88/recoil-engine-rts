@@ -9,7 +9,10 @@ from PIL import Image, ImageDraw, ImageFilter
 
 rng = np.random.default_rng(78)
 game = Path('games/CalderaCommand.sdd')
-out = Path('maps/Caldera.sdd/maps')
+needle = '--needle' in sys.argv
+out = Path('maps/NeedlePass.sdd/maps' if needle else 'maps/Caldera.sdd/maps')
+out.mkdir(parents=True, exist_ok=True)
+stem = 'needlepass' if needle else 'caldera'
 
 
 def aggregate():
@@ -60,6 +63,23 @@ for i,j in lanes:
     paths = np.minimum(paths,np.hypot(x-a-(c-a)*t,z-b-(d-b)*t))
 pad = np.minimum.reduce([np.hypot(x-a,z-b)-(200 if (a,b) in bases else 100) for a,b in bases+nodes])
 height = 38+(peaks**1.8*360*(1.15-stone*.41)+broad*8+medium*3+fine*.8)*clamp(pad/140)*(.37+.63*clamp(paths/160))
+if needle:
+    # Original Spring terrain from qray and eronoobos. See the map credits.
+    # Keep the two diagonal mesas and the asymmetric routes around them.
+    source = Image.open('tools/terrain/needle-height.png').convert('F')
+    field = np.asarray(source.resize((N,N), Image.Resampling.BICUBIC))
+    relief = np.maximum(0, field*(550+120)/65535 - 120)
+    # The 14x12 source is resampled to 8x8. Scale vertical distances too,
+    # fill the starting bays and the original center pool, and grade the
+    # transitions around relay sites. Leave cliffs elsewhere intact.
+    bays = np.maximum(np.abs(z-2048)-626, np.abs(np.minimum(x,N-x)-780)-412)
+    flats = np.minimum(bays,pad-86)
+    for i,(a,b) in enumerate(nodes):
+        for offset in (-152,144):
+            flats = np.minimum(flats,np.hypot(x-a-offset,z-b-(-224 if i<3 else 224))-86)
+    wt=clamp(flats/144)
+    height=38+(relief*.58+fine*.52+medium*1.7-5)*wt*wt*(3-2*wt)
+    del field,relief,flats,bays,wt
 # Recoil samples a 513x513 height field at eight world units per vertex.
 # Work in that space for slope and horizon lighting, then shade the texels.
 hmap = np.array(Image.fromarray(height).resize((513,513)))
@@ -96,6 +116,14 @@ frost = clamp((height-97)/43 - slope*.73 + fine*.25+strata*.13+grit*.09+medium*.
 color = blend(color,[214,224,232],frost)
 color += ((grit*7 + grain*7 + fine*4 + medium*5 - stone*12 + 6)*(1-frost*.65) + shade)[:,:,None]
 
+if needle:
+    # Preserve the original sand, rock and dune details. Cool and darken
+    # the sand so team markings remain readable against the brighter floor.
+    desert=np.asarray(Image.open('tools/terrain/needle-color.jpg'),dtype='f')
+    color=desert*np.array([.61,.65,.7],dtype='f')
+    color+=(shade*.85+grain*3+fine*2)[:,:,None]
+    frost=np.zeros_like(height)
+    del desert
 # Windblown shale on the verges; the paved section is painted later.
 road = paths+medium*5+fine*1.8+grit*.45
 width = clamp((155-road+turf*7+grain*2)/89)
@@ -112,8 +140,10 @@ occupied = np.zeros((N,N),bool)
 shadow = np.zeros((N,N),'f')
 
 def scatter(kind,cx,cz,count,spread):
+    if needle and kind==0: return
     for px,pz in decor.normal([cx,cz],spread,(count,2)).astype(int):
         if not (65<px<N-65 and 65<pz<N-65): continue
+        if needle and (height[pz,px]<50 or any(math.hypot(px-a,pz-b)<360 for a,b in nodes)): continue
         if occupied[pz,px] or paths[pz,px]<104 or pad[pz,px]<142: continue
         if any(math.hypot(px-a,pz-b)<112 for a,b in spawns): continue
         if kind==0 and (slope[pz,px]>.73 or height[pz,px]>100): continue
@@ -294,6 +324,10 @@ paved=blend(np.asarray(surface),[76,82,94],stain)
 paved+= (grain*5+grit*3.6+turf*2.7+medium*3+fine*3-34*(1-edgefade))[:,:,None]
 coverage*=clamp(edgefade*1.72+.17*grain+.07*turf)
 coverage*=clamp(1.19-1.75*shadow)
+if needle:
+    # Allow the road to disappear under steep rock, keeping the industrial
+    # launch pads and approach roads distinct from the desert surface.
+    coverage*=clamp((68-height)/24)*clamp((.5-slope)*4)
 color=blend(color,paved,coverage)
 del paved, surface, ink, edgefade
 im = Image.fromarray(np.uint8(np.clip(color,0,255)))
@@ -301,7 +335,7 @@ draw = ImageDraw.Draw(im,'RGBA')
 del color
 
 # Sparse bent alpine grass. Each tuft shares a local wind direction.
-for px,pz in decor.integers(2,N-2,(94000,2)).tolist():
+for px,pz in decor.integers(2,N-2,(0 if needle else 94000,2)).tolist():
     if coverage[pz,px]>.34 or width[pz,px]>.63 or rock[pz,px]>.32: continue
     wind = int(turf[pz,px]*2)
     for j in range(4):
@@ -360,7 +394,7 @@ for a,b in nodes+bases:
     for _ in range(r):
         px,pz = point(a,b,decor.uniform(r*.35,r),decor.uniform(0,math.tau))
         draw.line((px,pz,px+decor.integers(1,7),pz+2),fill=(38,41,47,89),width=1)
-im.resize((512,512),Image.Resampling.LANCZOS).save(game/'ui/field.jpg',quality=94)
+im.resize((512,512),Image.Resampling.LANCZOS).save(game/('ui/needlepass.jpg' if needle else 'ui/field.jpg'),quality=94)
 
 def dxt(n):
     f=BytesIO()
@@ -372,11 +406,11 @@ for k in [8,4,2,1]:
     blocks=np.frombuffer(dxt(512*k),dtype='u1').reshape(128,k,128,k,8)
     tiles.append(blocks.transpose(0,2,1,3,4).reshape(128**2,-1))
 count=128**2
-(out/'caldera.smt').write_bytes(pack('<16s4i',b'spring tilefile',1,count,32,1)+np.hstack(tiles).tobytes())
+(out/(stem+'.smt')).write_bytes(pack('<16s4i',b'spring tilefile',1,count,32,1)+np.hstack(tiles).tobytes())
 mini = b''.join(dxt(1024>>i) for i in range(9))
 assert len(mini)==699048
 sections = [np.uint16(np.clip(hmap*128,0,65535)).astype('<u2').tobytes(), bytes(256**2),
-            pack('<3i',1,count,count)+b'caldera.smt\0'+np.arange(count,dtype='<i4').tobytes(),
+            pack('<3i',1,count,count)+(stem+'.smt\0').encode()+np.arange(count,dtype='<i4').tobytes(),
             mini,bytes(256**2),features]
 offsets = np.cumsum([80]+[len(i) for i in sections[:-1]])
-(out/'caldera.smf').write_bytes(pack('<16s7i2f7i',b'spring map file',1,708152,512,512,8,8,32,0,512,*offsets,0)+b''.join(sections))
+(out/(stem+'.smf')).write_bytes(pack('<16s7i2f7i',b'spring map file',1,708153 if needle else 708152,512,512,8,8,32,0,512,*offsets,0)+b''.join(sections))

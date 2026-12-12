@@ -23,7 +23,7 @@ if [[ ! -x "$engine/spring" || ! -x "$engine/spring-headless" ]]; then
     "$extractor" x -y "$archive" "-o$engine"
 fi
 cd "$engine"
-for folder in games/CalderaCommand.sdd maps/Caldera.sdd; do
+for folder in games/CalderaCommand.sdd maps/Caldera.sdd maps/NeedlePass.sdd; do
     if [[ ! -e "$folder" || -L "$folder" ]]; then
         ln -sfn "$root/$folder" "$folder"
     fi
@@ -31,15 +31,26 @@ done
 if [[ ! -f caldera.cfg ]]; then cp "$root/settings.cfg" caldera.cfg; fi
 if [[ ${1:-} == --install ]]; then exit 0; fi
 binary=spring
-script="$root/skirmish.txt"
+script="$root/games/CalderaCommand.sdd/LuaUI/skirmish.txt"
 if [[ ${1:-} == --test ]]; then
     formation=${2:-armada}
     case "$formation" in
         patrol|armada|legion) ;;
         *) echo "Use --test patrol, armada or legion" >&2; exit 1 ;;
     esac
+    map=${3:-needle}
+    case "$map" in
+        needle) battlefield="Needle Pass" ;;
+        caldera) battlefield=Caldera ;;
+        *) echo "Use needle or caldera" >&2; exit 1 ;;
+    esac
     binary=spring-headless
     script="$engine/test.txt"
-    sed "s/autotest=0/autotest=1; formation=$formation/;s/HostPort=0/HostPort=0; MaxSpeed=100; MinSpeed=30/" "$root/skirmish.txt" > "$script"
+    sed "s/MapName=Needle Pass/MapName=$battlefield/;s/autotest=0/autotest=1; formation=$formation/;s/HostPort=0/HostPort=0; MaxSpeed=100; MinSpeed=30/" "$root/games/CalderaCommand.sdd/LuaUI/skirmish.txt" > "$script"
 fi
-exec "./$binary" --isolation --only-local --config "$engine/caldera.cfg" "$script"
+config="$engine/caldera.cfg"
+if [[ $binary == spring-headless ]]; then
+    config="$engine/test.cfg"
+    cp "$root/settings.cfg" "$config"
+fi
+exec "./$binary" --isolation --only-local --config "$config" "$script"

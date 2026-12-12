@@ -1,6 +1,6 @@
 return {
   name="Caldera", description="Hesperian plateau", mapfile="maps/caldera.smf",
-  notDeformable=true, gravity=130,
+  notDeformable=false, mapHardness=135, gravity=130,
   resources={detailTex="aggregate.png"},
   atmosphere={
     skyColor={0.14,0.26,0.46}, cloudColor={0.94,0.99,1}, fogColor={0.24,0.34,0.49},

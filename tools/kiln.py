@@ -268,7 +268,7 @@ def kiln():
     cab(turret)
     pitch=turret.child('pitch',(0,5.66,0))
     for s in (-1,1):
-        torch(pitch,s)
+        torch(pitch.swivel(s,(s*12,0,0)),s)
     return root
 
 

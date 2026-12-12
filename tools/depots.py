@@ -154,7 +154,7 @@ def crane(m):
 
 
 def bridge(m):
-    """Control island with cantilevered gallery and a rotating search radar."""
+    """Control island with a cantilevered gallery and roof-mounted emitter."""
     m.box((0,14,0),(48,39,49),NAVY,.14,slope=.78)
     for s in (-1,1):
         m.box((20*s,16,-10),(9,41,21),WHITE,.23,slope=.8)
@@ -182,17 +182,63 @@ def bridge(m):
             m.box((28.5*i,44,z),(3,9,1.23),DARK,.08,(0,0,-.14*i))
     m.box((0,49.5,0),(63,6,58),WHITE,.18,slope=.91)
     m.box((0,52,1),(53,3,51),TEAM,.18)
-    m.hatch(-15,53.5,10,11,16,GRAY)
-    m.vents(15,53.5,9,13,21,11)
-    for x in (-19,19):
-        m.disc((x,54,-13),3.9,4.5,ARMOR,n=12)
-        m.strut((x,55,-13),(x,76,-13),1.76,GRAY,.34,8,brace=True)
-        m.disc((x,76,-13),.91,1.72,RED,n=8)
-        for y in (61,69):
-            m.box((x,y,-13),(6,.8,1),STEEL,.08)
-    m.disc((0,56,0),8,7,ARMOR,n=12,taper=.8)
-    m.disc((0,60,0),6,2,GRAY,n=12)
-    r=m.child('ring',(0,61,0))
+    for x in (-24,24):
+        m.vents(x,53.56,0,5,15,8)
+        m.disc((x,54,-18),2.7,3,ARMOR,n=12)
+        m.disc((x,56,-18),1.3,1.7,RED,n=8)
+    m.disc((0,56,0),21,6,ARMOR,n=32,taper=.83)
+    m.disc((0,59,0),17.6,2,TEAM,n=32)
+    m.disc((0,60.6,0),16.7,1.5,STEEL,n=32)
+    defense(m.child('turret',(0,61,0)))
+
+
+def defense(t):
+    """Split yoke with a +Z pulse emitter on a separate elevation pivot."""
+    t.disc((0,.6,0),16.1,2.2,DARK,n=32)
+    t.box((0,3,-4),(36,5,24),NAVY,.19,slope=.89)
+    t.box((0,8,-11.8),(32,9,11),TEAM,.19,slope=.84)
+    t.vents(0,12.6,-12,19,7,6)
+    with frame(t,(0,8,-17.4),(0,pi,0)):
+        t.grille(0,0,0,20,5,11)
+    for s in (-1,1):
+        x=s*12
+        t.loft([(x,9,-16,3.8,4),(x,11,-9,6,8),(x,13,2,6,11),
+                (x,15,9,5.6,8.6),(x,16,13,4.4,6.1)],GRAY,16,.5)
+        t.box((x,17.4,2),(10.7,13.8,19),TEAM,.2,slope=.9,lean=-3)
+        t.box((x,23.7,1),(10.4,2.6,17.5),WHITE,.16,lean=-1)
+        t.vents(x,25,-1,7,9,6)
+        t.pivot(17.65*s,17,6,5.3,s)
+        if s<0:
+            t.grille(x,17,13.48,7.6,6.2,6)
+        else:
+            t.box((x,17,13.5),(6.8,7.4,3.4),ARMOR,.12)
+            t.box((x,18.6,15.3),(5.9,2.6,.5),GLOW,.17)
+            t.box((x,15.8,15.3),(5.9,1.9,.4),BLACK,.13)
+            t.box((x+1.5,15.8,15.6),(2.4,.6,.35),LIGHT,.1)
+        t.strut((s*14,4,-10),(s*16,14,0),1.17,ARMOR,n=8)
+    p=t.child('pitch',(0,17,6))
+    p.disc((0,0,0),4.6,18,DARK,'x',16)
+    p.loft([(0,0,-8,4.1,4.8),(0,0,-3,6,6.1),(0,0,4,5.6,5.9),
+            (0,0,9,4.7,4.7)],ARMOR,16,.58)
+    p.box((0,5.6,.2),(7.8,2.1,11),WHITE,.19)
+    caution(p,0,5.7,5.69,5.4,1.2,5)
+    lathe(p,[(4.35,8),(4.35,10),(3.35,11.5),(3.35,17),
+             (2.6,18.5),(2.6,23)],STEEL,20)
+    for i in range(8):
+        with frame(p,(0,0,0),(0,0,i*tau/8)):
+            p.box((0,3.43,13.9),(1.44,1.18,8.36),DARK,.14)
+    for z,r,h,c in ((9,4.6,1.5,NAVY),(10,4.25,.72,GOLD),(18,3.95,1.7,TEAM),
+                    (22.9,3.54,4.7,ARMOR),(25.4,3.4,1,GRAY),(26,2.57,.44,BLACK),
+                    (26.25,1.69,.25,GOLD),(26.4,1.35,.3,DARK),(26.55,.77,.18,RED)):
+        p.disc((0,0,z),r,h,c,'z',16)
+    p.child('muzzle',(0,0,26.7))
+
+
+def search_array(m):
+    """Keep the scanner below the crane and out of the firing animation."""
+    m.disc((0,1.8,0),8,4.4,ARMOR,n=12,taper=.78)
+    m.disc((0,4,0),6,1.4,GRAY,n=12)
+    r=m.child('ring',(0,4.5,0))
     r.disc((0,1,0),5.6,3,DARK,n=16)
     r.box((0,4,0),(8,7,8),TEAM)
     with frame(r,(0,10,0),(-.3,-.45,0)):
@@ -218,7 +264,11 @@ def powerhouse(m,s):
         m.box((d*11,18,54),(6,30,8),WHITE,.11,slope=.8,lean=-2)
         m.box((d*11,10,55),(7,7,10),TEAM)
         m.disc((11*d,21,57.5),1.53,2,ARMOR,'z',8)
-    m.vents(0,53.1,36,18,21,10)
+    if s<0:
+        with frame(m,(-4,53,38)):
+            search_array(m)
+    else:
+        m.vents(0,53.1,36,18,21,10)
     with frame(m,(0,0,0),(0,s*pi/2,0)):
         for x in (-40,-20,0,20,40):
             m.box((x,26,16.4),(16,40,5),NAVY,.12,slope=.9,lean=-2)
@@ -247,7 +297,6 @@ def powerhouse(m,s):
 
 def citadel():
     m=Surface()
-    m.child('muzzle',(0,136,0))
     m.box((0,2.3,-5),(137,6,120),DARK,.14)
     m.box((0,6,-6),(133,5,118),GRAY,.12,slope=.97)
     m.box((0,30,-10),(82,51,96),ARMOR,.14,slope=.87)

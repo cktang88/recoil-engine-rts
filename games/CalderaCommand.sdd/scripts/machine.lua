@@ -2,14 +2,15 @@ local kind = UnitDefs[unitDefID].name
 local stationary = kind=="relay" or kind=="citadel"
 local body = piece("root")
 local muzzle = kind~="relay" and piece("muzzle")
-local turret = not stationary and piece("turret")
-local pitch = not stationary and piece("pitch")
+local turret = kind~="relay" and piece("turret")
+local pitch = kind~="relay" and piece("pitch")
 local legs = {}
 local n = ({strider=2,bastion=6,mite=4,kiln=4,titan=2})[kind] or 0
 for i=1,n do legs[i]={piece("thigh"..i),piece("shin"..i),piece("foot"..i)} end
 
-local alternate = (n>0 and kind~="mite" or kind=="tempest") and piece("muzzle2")
-local firingSide = false
+local ports={muzzle}
+local port=1
+local left,right,span
 local walking = false
 -- Link vectors in the model's YZ plane, positive Z towards the toes.
 -- The Titan has a rearward knee. Strider's knee bends the other way.
@@ -59,35 +60,66 @@ local function biped()
   end
 end
 
--- Plant one tripod while the opposite side is advancing. Drive cadence from
--- actual travel, so even a blocked walker can settle into its idle stance.
+-- Convert a hinge in the radial plane of a splayed leg to Recoil's Y-X-Z
+-- rotations. The piece axes are body aligned even on the diagonal legs.
+local function hinge(part,heading,bend,from)
+  local s,c=math.sin(bend),math.cos(bend)
+  local x,z=math.sin(from),math.cos(from)
+  Turn(part,y_axis,heading-math.atan2(x,c*z),80)
+  Turn(part,x_axis,math.asin(s*z),80)
+  Turn(part,z_axis,math.atan2(-s*x,c),80)
+end
+
 local function stride()
-  local phase,weight = unitID%6,0
-  local scale=kind=="mite" and .4 or 1
-  local t=unitID%15
+  local travel=({mite=19,kiln=24,bastion=31})[kind]
+  local clearance=({mite=1.65,kiln=3.9,bastion=5.3})[kind]
+  local phase,weight=unitID%17/17,0
+  local contact=.54
+  for i,leg in ipairs(legs) do
+    local x,y,z=unpack(Spring.GetUnitPieceInfo(unitID,leg[2]).offset)
+    local u,v,w=unpack(Spring.GetUnitPieceInfo(unitID,leg[3]).offset)
+    leg.x,leg.z,leg.drop=x+u,z+w,-y-v
+    leg.yaw=math.atan2(leg.x,leg.z)
+    leg.upper=math.sqrt(x*x+y*y+z*z)
+    leg.lower=math.sqrt(u*u+v*v+w*w)
+    leg.a=math.atan2(-y,math.sqrt(x*x+z*z))
+    leg.b=math.atan2(-v,math.sqrt(u*u+w*w))
+    -- Diagonal pairs on the quadrupeds, opposing tripods on Bastion.
+    leg.phase=(i==1 or i==4 or i==5) and 0 or .5
+    -- Shorten Mite's naturally wide stance to leave room at full extension.
+    leg.trim=kind=="mite" and (i<=2 and -.25 or 1.05) or 0
+  end
   while true do
     local vx,_,vz=Spring.GetUnitVelocity(unitID)
-    local speed=math.sqrt(vx*vx+vz*vz)*30
-    weight=math.max(0,math.min(1,weight+((walking and speed>1) and .25 or -.2)))
-    local dt=weight>0 and 2/30 or 5/30
-    t=t+dt
-    phase=phase+dt*math.min(14,speed*.165)
-    local bob=math.abs(math.sin(phase))*weight
-    Move(body,y_axis,bob*.76*scale,15)
-    Move(turret,y_axis,(1-weight)*math.sin(t*1.76)*.38,2)
-    Turn(body,z_axis,.033*math.sin(phase)*weight,1.2)
-    for i,leg in ipairs(legs) do
-      local offset = (i==1 or i==4 or i==5) and 0 or math.pi
-      local a=phase+offset
-      local reach=math.sin(a)*weight
-      local lift=math.max(0,math.cos(a))*weight
-      local side=i%2==0 and 1 or -1
-      Turn(leg[1],y_axis,side*reach*.53,8)
-      Turn(leg[1],z_axis,side*lift*.32,6)
-      Turn(leg[2],z_axis,-side*lift*.5,8)
-      Turn(leg[3],z_axis,side*lift*.18,5)
+    local step=math.sqrt(vx*vx+vz*vz)
+    local previous=weight
+    weight=math.max(0,math.min(1,weight+((walking and step>.03) and .22 or -.2)))
+    if previous>0 or weight>0 then
+      phase=(phase+step/travel)%1
+      local rise=(math.sin(2*math.pi*phase)^2-.5)*weight*clearance*.25
+      Move(body,y_axis,rise,40)
+      for _,leg in ipairs(legs) do
+        local p=(phase+leg.phase)%1
+        local swing=math.max(0,(p-contact)/(1-contact))
+        local lift=math.sin(math.pi*swing)^2
+        -- Hold the foot still in world space through contact, then carry
+        -- it forward with matching ground velocity at both ends of swing.
+        local fore=travel*(contact*.5-p+swing*swing*(3-2*swing))
+        local z=leg.z+(fore+leg.trim)*weight
+        local reach=math.sqrt(leg.x*leg.x+z*z)
+        local drop=leg.drop+rise-clearance*lift*weight
+        local d=math.sqrt(reach*reach+drop*drop)
+        local cosA=(leg.upper^2+d*d-leg.lower^2)/(2*leg.upper*d)
+        local a=math.atan2(drop,reach)-math.acos(math.max(-1,math.min(1,cosA)))
+        local b=math.atan2(drop-leg.upper*math.sin(a),reach-leg.upper*math.cos(a))
+        local yaw=math.atan2(leg.x,z)
+        local hip,ankle=a-leg.a,b-leg.b
+        hinge(leg[1],yaw,hip,leg.yaw)
+        hinge(leg[2],leg.yaw,ankle-hip,leg.yaw)
+        hinge(leg[3],leg.yaw,-ankle,yaw)
+      end
     end
-    Sleep(weight>0 and 66 or 166)
+    Sleep(weight>0 and 33 or 99)
   end
 end
 
@@ -140,6 +172,17 @@ function script.Create()
   for name,index in pairs(parts) do
     if name:sub(1,4)=="far_" or parts["mid_"..name] then Hide(index) end
   end
+  while parts["muzzle"..(#ports+1)] do
+    ports[#ports+1]=parts["muzzle"..(#ports+1)]
+  end
+  port=#ports
+  -- Refresh local heading every tenth of a second while the chassis turns.
+  if parts.muzzle and UnitDefs[unitDefID].canAttack then
+    Spring.SetUnitWeaponState(unitID,1,"reaimTime",3)
+  end
+  left,right=parts.port,parts.starboard
+  if left then span=math.abs(Spring.GetUnitPieceInfo(unitID,left).offset[1]) end
+  if kind=="tempest" then Turn(pitch,x_axis,-.2) end
   if stationary then
     Spin(piece("ring"),y_axis,.48)
     Spin(piece("rotor"),y_axis,-1.1)
@@ -159,15 +202,47 @@ end
 function script.StartMoving() walking=true end
 function script.StopMoving() walking=false end
 function script.AimFromWeapon1() return pitch or muzzle end
-function script.QueryWeapon1() return firingSide and alternate or muzzle end
+function script.QueryWeapon1() return ports[port] end
+-- A new aim request cancels both the previous slew and its idle return.
+local slew=kind=="titan" and 1.9 or kind=="bastion" and 3 or 6
+-- Yaw each outboard assembly around its own shoulder. The shared pitch
+-- pivot aims between them. Keep the travel inside the mechanical stops.
+local function converge(distance,angle)
+  if not left then return end
+  local toe=distance and math.min(.15*math.cos(angle),math.atan2(span,distance)) or 0
+  Turn(left,y_axis,toe,2)
+  Turn(right,y_axis,-toe,2)
+end
+local function targetDistance()
+  local mode,_,target=Spring.GetUnitWeaponTarget(unitID,1)
+  local x,y,z
+  if mode==1 then
+    x,y,z=select(7,Spring.GetUnitPosition(target,true,true))
+  elseif mode==2 then
+    x,y,z=unpack(target)
+  end
+  if not x then return end
+  local a,b,c=Spring.GetUnitPiecePosDir(unitID,pitch)
+  return math.sqrt((a-x)^2+(b-y)^2+(c-z)^2)
+end
+local function centerMount()
+  SetSignalMask(1)
+  Sleep(1350)
+  converge()
+  Turn(turret,y_axis,0,slew*.7)
+  Turn(pitch,x_axis,kind=="tempest" and -.2 or 0,2)
+end
 function script.AimWeapon1(heading,angle)
-  if stationary then return true end
+  if not pitch then return false end
   Signal(1)
   SetSignalMask(1)
-  Turn(turret,y_axis,heading,kind=="titan" and 1.9 or kind=="bastion" and 3 or 6)
+  Turn(turret,y_axis,heading,slew)
   Turn(pitch,x_axis,-angle,4)
+  if left then converge(targetDistance(),angle) end
   WaitForTurn(turret,y_axis)
   WaitForTurn(pitch,x_axis)
+  if left then WaitForTurn(left,y_axis) end
+  StartThread(centerMount)
   return true
 end
 local function kick()
@@ -189,7 +264,7 @@ local function kick()
 end
 -- Recoil calls Shot for each round, just before querying the muzzle.
 function script.Shot1()
-  if alternate then firingSide=not firingSide end
+  port=port%#ports+1
   EmitSfx(script.QueryWeapon1(),1024)
   if kind=="titan" or kind=="lance" or kind=="bastion" then EmitSfx(body,1025) end
   if pitch then StartThread(kick) end

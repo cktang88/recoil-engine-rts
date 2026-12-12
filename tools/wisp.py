@@ -207,7 +207,7 @@ def payload(m):
         p.disc((s*.81,-.06,7.97),.49,4.24,DARK,'z',12)
         p.disc((s*.81,-.06,9.55),.61,1.23,GRAY,'z',12)
         p.disc((s*.81,-.06,10.16),.42,.12,BLACK,'z',12)
-    p.child('muzzle',(0,0,10.23))
+        p.child('muzzle' if s>0 else 'muzzle2',(s*.81,-.06,10.23))
 
 
 def wisp():

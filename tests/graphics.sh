@@ -78,8 +78,8 @@ sleep .6
 xdotool key Return
 # Focus the middle relay at the default resolution, see combat without HUD.
 if [[ "$w" == 1280 && "$h" == 800 ]]; then
-    # Order a home factory on its minimap site and take the spare extractor
-    # while the opening Citadel queue is running.
+    # Reserve alloy for terrain and construction. Allow the opening
+    # squad to clear the site before placing the factory.
     click_hud() {
         xdotool mousemove --window "$window" "$1" "$2"
         sleep .6
@@ -87,6 +87,11 @@ if [[ "$w" == 1280 && "$h" == 800 ]]; then
         sleep .6
     }
     sleep 2
+    click_hud 1199 642
+    click_hud 290 561
+    click_hud 516 323
+    wait_for_graphics "CALDERA terrain order, RAISE    /    WORK STARTED"
+    wait_for_graphics "CALDERA dynamic light, launch"
     click_hud 634 606
     click_hud 67 653
     click_hud 303 608

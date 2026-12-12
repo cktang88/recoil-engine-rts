@@ -154,7 +154,10 @@ def fuselage(m):
 
 
 def emitter(m):
-    t=m.child('turret',(0,5.31,10.3))
+    # Drop the swivel below the nacelles for broadside and rearward tracking.
+    m.disc((0,3.21,10.3),3.09,5.36,DARK,n=20)
+    m.disc((0,2.17,10.3),3.29,.72,STEEL,n=20)
+    t=m.child('turret',(0,.31,10.3))
     t.disc((0,0,0),3.36,2.09,ARMOR,n=24)
     t.ring((0,-.84,0),3.42,.62,.44,STEEL,26)
     p=t.child('pitch',(0,-2.18,0))
@@ -170,7 +173,7 @@ def emitter(m):
     p.box((0,0,10.28),(3.73,2.23,.37),ARMOR,.12)
     p.box((0,0,10.53),(2.79,1.31,.17),BLACK,.12)
     p.box((0,0,10.64),(2.39,.48,.09),GLOW,.11)
-    p.child('muzzle',(0,0,10.63))
+    p.child('muzzle',(0,0,10.73))
 
 
 def arc():

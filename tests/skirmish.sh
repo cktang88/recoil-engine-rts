@@ -12,7 +12,7 @@ case "$formation" in
 esac
 log=$(mktemp "$PWD/.runtime/skirmish.XXXXXX")
 echo "Recoil log: $log"
-timeout -k 10 300 ./play.sh --test "$formation" > "$log" 2>&1 || { tail -n 20 "$log"; exit 1; }
+timeout -k 10 300 ./play.sh --test "$formation" "${2:-needle}" > "$log" 2>&1 || { tail -n 20 "$log"; exit 1; }
 grep -Fq "[Caldera Command], Deployed armies, $size, $size" "$log"
 grep -Fq '[Caldera Command], Relay,' "$log"
 # The full opening must exercise every combat and support class.

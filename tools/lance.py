@@ -264,7 +264,7 @@ def projector(p):
     for s in (-1,1):
         for j in (0,1,2):
             p.box((s*2.6,0,43.39+1.27*j),(.34,2.79,.73),BLACK,0,(.18,0,0))
-    p.child("muzzle",(0,0,47.8))
+    p.child("muzzle",(0,0,47.9))
 
 
 def lance():

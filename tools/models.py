@@ -123,6 +123,12 @@ class Piece:
         self.children.append(p)
         return p
 
+    def swivel(self, side, offset):
+        """Give a bind-pose assembly its own pivot without shifting the mesh."""
+        joint = self.child('port' if side < 0 else 'starboard', offset)
+        joint.origin = -joint.offset
+        return joint
+
     def face(self, pts, color):
         a, b = pts[1]-pts[0], pts[2]-pts[0]
         n = np.cross(a,b)

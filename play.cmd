@@ -21,7 +21,8 @@ powershell.exe -NoProfile -Command "if ((Get-FileHash -Algorithm SHA256 -Literal
 if not exist "%engine%\caldera.cfg" copy settings.cfg "%engine%\caldera.cfg" >nul
 xcopy "games\CalderaCommand.sdd" "%engine%\games\CalderaCommand.sdd" /E /I /D /Y /Q || goto failed
 xcopy "maps\Caldera.sdd" "%engine%\maps\Caldera.sdd" /E /I /D /Y /Q || goto failed
-set "script=%CD%\skirmish.txt"
+xcopy "maps\NeedlePass.sdd" "%engine%\maps\NeedlePass.sdd" /E /I /D /Y /Q || goto failed
+set "script=%CD%\games\CalderaCommand.sdd\LuaUI\skirmish.txt"
 cd "%engine%"
 spring.exe --isolation --only-local --config "%CD%\caldera.cfg" "%script%" || goto failed
 exit /b 0

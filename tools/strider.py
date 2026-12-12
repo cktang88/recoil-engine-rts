@@ -391,7 +391,7 @@ def strider():
     for i,s in enumerate((-1,1),1):
         leg(root,i,s)
         mantle(t,s)
-        arm(p,s)
+        arm(p.swivel(s,(14*s,-1.66,0)),s)
     return root
 
 

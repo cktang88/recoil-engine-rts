@@ -1,0 +1,165 @@
+-- Replaces strategy.lua only in the throwaway copy made by tests/rigs.sh.
+-- Force a direction reversal mid-salvo, then exercise the five walkers.
+function gadget:GetInfo()
+    return {name="Rig exercise",layer=10,enabled=true}
+end
+if not gadgetHandler:IsSyncedCode() then return false end
+local S=Spring
+local works=VFS.Include("LuaRules/earthworks.lua")
+local names={"strider","bastion","kiln","titan","mite","wisp","arc","lance","tempest","needle","citadel"}
+local ports={strider=2,bastion=2,kiln=2,titan=2,wisp=2,tempest=12}
+local legs={mite=4,bastion=6,kiln=4,titan=2,strider=2}
+local ankle={mite=.57,bastion=2.2,kiln=1.65,titan=8,strider=3.1}
+local units,failed={},false
+
+local function check(u,ok,reason)
+    if ok then return end
+    if not u.failure then S.Echo("RIG FAILURE",u.name,reason) end
+    u.failure,failed=true,true
+end
+
+function gadget:Initialize()
+    for i in pairs(WeaponDefs) do Script.SetWatchProjectile(i,true) end
+end
+function gadget:GameStart()
+    for _,id in ipairs(S.GetAllFeatures()) do S.DestroyFeature(id) end
+    S.LevelHeightMap(0,0,4096,4096,40)
+    S.SetGlobalLos(0,true)
+    for i,name in ipairs(names) do
+        local x,z=500+(i-1)%4*1000,500+math.floor((i-1)/4)*1000
+        local id=S.CreateUnit(name,x,40,z,"south",0)
+        units[id]={id=id,name=name,x=x,z=z,parts=S.GetUnitPieceMap(id),shots=0,
+                   maxError=0,maxAngle=0,feet={},maxSlip=0,frames=0}
+        S.GiveOrderToUnit(id,CMD.FIRE_STATE,{0},0)
+        check(units[id],math.abs(S.GetGroundHeight(x,z)-40)<.01,"test floor not level")
+    end
+    S.CreateUnit("generator",3900,40,3900,"south",1)
+end
+function gadget:UnitPreDamaged() return 0,0 end
+
+function gadget:ProjectileCreated(pid,owner)
+    local u=units[owner]
+    if not u then return end
+    local piece=S.GetUnitRulesParam(owner,"testFlash")
+    local index=u.shots%(ports[u.name] or 1)+1
+    local name=index==1 and "muzzle" or "muzzle"..index
+    check(u,piece==u.parts[name],"flash sequence expected "..name)
+    if not piece then return end
+    local mx,my,mz,dx,dy,dz=S.GetUnitPiecePosDir(owner,piece)
+    local x,y,z=S.GetProjectilePosition(pid)
+    local vx,vy,vz=S.GetProjectileVelocity(pid)
+    local length=math.sqrt((dx^2+dy^2+dz^2)*(vx^2+vy^2+vz^2))
+    local cosine=(dx*vx+dy*vy+dz*vz)/length
+    local angle=math.deg(math.acos(math.max(-1,math.min(1,cosine))))
+    local err=math.sqrt((mx-x)^2+(my-y)^2+(mz-z)^2)
+    -- Paired barrels converge on the target. Tempest also has authored
+    -- spread. None may send a projectile sideways while the mount turns.
+    check(u,err<.01,"projectile detached from flash")
+    check(u,length>0 and angle<=(u.name=="tempest" and 17 or 10),"launch angle "..angle)
+    local frame=S.GetGameFrame()
+    if frame<870 then
+        local side=frame<240 and 1 or -1
+        check(u,side*dx>.75,"fired before facing assigned target")
+        if side==1 then u.east=true else u.west=true end
+    else
+        check(u,dz<-.7,"missed rear target")
+        u.rear=true
+    end
+    if u.parts.port then check(u,angle<2,"paired mount convergence "..angle) end
+    u.maxError=math.max(u.maxError,err)
+    u.maxAngle=math.max(u.maxAngle,angle)
+    u.shots=u.shots+1
+end
+
+local function sample(u,id,f)
+    local planted={}
+    for i=1,legs[u.name] do
+        local foot=u.feet[i] or {contacts=0,lift=0}
+        u.feet[i]=foot
+        local part=u.parts["foot"..i]
+        -- PiecePosition tracks the ankle pivot. PosDir tracks a real mesh
+        -- vertex in world coordinates, including body bob and joint motion.
+        local _,y=S.GetUnitPiecePosition(id,part)
+        local x,_,z=S.GetUnitPiecePosDir(id,part)
+        local h=y-ankle[u.name]
+        planted[i]=math.abs(h)<.005
+        check(u,h>-.025,"foot below floor")
+        foot.lift=math.max(foot.lift,h)
+        if f==700 then
+            check(u,planted[i],"did not settle after Stop")
+            check(u,foot.contacts>=4 and foot.lift>1,"missing stance or swing")
+        elseif planted[i] and foot.planted then
+            local slip=math.sqrt((x-foot.x)^2+(z-foot.z)^2)
+            u.maxSlip=math.max(u.maxSlip,slip)
+            foot.contacts=foot.contacts+1
+        end
+        foot.x,foot.z,foot.planted=x,z,planted[i]
+    end
+    check(u,planted[1] or planted[2],"no supporting foot")
+    if legs[u.name]>=4 then
+        check(u,planted[1]==planted[4] and planted[2]==planted[3],"diagonal timing")
+    end
+    if legs[u.name]==6 then
+        check(u,planted[1]==planted[5] and planted[2]==planted[6],"tripod timing")
+    end
+    if f~=700 then u.frames=u.frames+1 end
+end
+
+function gadget:GameFrame(f)
+    if f==20 or f==240 then
+        for id,u in pairs(units) do
+            local d=math.min(350,UnitDefs[S.GetUnitDefID(id)].maxWeaponRange*.7)
+            S.GiveOrderToUnit(id,CMD.ATTACK,{u.x+d*(f==20 and 1 or -1),40,u.z},0)
+        end
+    elseif f==470 or f==610 then
+        for id,u in pairs(units) do
+            S.GiveOrderToUnit(id,CMD.STOP,{},0)
+            if f==470 and legs[u.name] then
+                S.GiveOrderToUnit(id,CMD.MOVE,{u.x,40,u.z+1250},0)
+            end
+        end
+    elseif (f>=530 and f<610) or f==700 then
+        for id,u in pairs(units) do
+            if legs[u.name] then sample(u,id,f) end
+        end
+    elseif f==720 then
+        local t={name="earthworks",team=1,cash=works.cost}
+        local ok,reason=works.start(t,"raise",3640,3760)
+        check(t,ok and t.cash==0,reason)
+    elseif f>720 and f<=840 and f%15==0 then
+        works.tick()
+    elseif f==855 then
+        local t={name="earthworks"}
+        local y=S.GetGroundHeight(3640,3760)
+        check(t,y>70 and y<73,"rise missing "..y)
+        works.reset()
+        check(t,math.abs(S.GetGroundHeight(3640,3760)-40)<.01,"failed to reset height")
+        S.Echo("RIG raised and reset terrain",y)
+    elseif f==870 then
+        -- Exercise the unit target path and a turn to face directly behind.
+        for id,u in pairs(units) do
+            local d=math.min(310,UnitDefs[S.GetUnitDefID(id)].maxWeaponRange*.74)
+            local x,_,z=S.GetUnitPosition(id)
+            u.target=S.CreateUnit("generator",x,40,z-d,"south",1)
+            S.GiveOrderToUnit(id,CMD.ATTACK,{u.target},0)
+        end
+        for _,u in pairs(units) do
+            local _,_,_,_,_,forward=S.GetUnitPiecePosDir(u.id,u.parts.muzzle)
+            local _,_,front=S.GetUnitDirection(u.id)
+            if legs[u.name] then check(u,forward>.97 and front>.97,"turret did not recenter") end
+        end
+    elseif f==1110 then
+        S.RevertHeightMap(0,0,Game.mapSizeX,Game.mapSizeZ,1)
+        for _,u in pairs(units) do
+            check(u,u.east and u.west and u.rear,"missing target direction")
+            check(u,u.shots>=(ports[u.name] or 1),"unused port")
+            if legs[u.name] then
+                check(u,u.frames==80 and u.maxSlip<.15,"stance drift "..u.maxSlip)
+                S.Echo("RIG walking",u.name,u.frames,u.maxSlip)
+            end
+            S.Echo("RIG launches",u.name,u.shots,u.maxError,u.maxAngle)
+        end
+        if not failed then S.Echo("RIG PASS") end
+        S.GameOver({0})
+    end
+end

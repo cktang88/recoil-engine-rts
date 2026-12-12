@@ -1,8 +1,8 @@
 # Caldera Command
 
-Command a combined-arms force in **Caldera Basin**, a real-time, single-player skirmish built for the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Give the fleet a standing order, direct reinforcements to a contested relay, or draw a formation for a single squad. Both sides can see the whole map.
+Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-time, single-player skirmish built for the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Give the fleet a standing order, direct reinforcements to a contested relay, or draw a formation for a single squad. Both sides can see the whole map.
 
-[Launch the game](#launch) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Field controls](#field-controls)
+[Launch the game](#launch) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls)
 
 ![Vanguard and Sovereign forces fighting over the central relay in Caldera Basin](docs/screenshots/relay-battle.jpg)
 
@@ -12,7 +12,9 @@ Command a combined-arms force in **Caldera Basin**, a real-time, single-player s
 | --- | --- |
 | [![Deployment screen with the Titan selected](docs/screenshots/deployment.jpg)](docs/screenshots/deployment.jpg) | [![The twelve unit classes arranged around the Citadel at their in-game scale](docs/screenshots/unit-scale.jpg)](docs/screenshots/unit-scale.jpg) |
 | **Power a production line** | **Reinforce a captured relay** |
-| [![An extractor, generator and active factory with its own unit queue](docs/screenshots/industry.jpg)](docs/screenshots/industry.jpg) | [![A forward factory producing reinforcements at Relay A with a rally point to the east](docs/screenshots/forward-factory.jpg)](docs/screenshots/forward-factory.jpg) |
+| [![An extractor and a newly opened factory with its own unit queue](docs/screenshots/industry.jpg)](docs/screenshots/industry.jpg) | [![A forward factory producing reinforcements at Relay A with a rally point to the east](docs/screenshots/forward-factory.jpg)](docs/screenshots/forward-factory.jpg) |
+| **Fight through Needle Pass** | **Grade a ramp** |
+| [![A battle along the ridges of Needle Pass](docs/screenshots/needle-pass.jpg)](docs/screenshots/needle-pass.jpg) | [![Dragging from raised ground to the road with the Ramp tool](docs/screenshots/earthworks.jpg)](docs/screenshots/earthworks.jpg) |
 
 ## Launch
 
@@ -25,7 +27,7 @@ The default window is 1280 × 800. To change it, close the game and adjust `XRes
 
 ## Your first match
 
-Click a portrait and drag the scene to inspect any of the twelve units. The number row from **1** through **0**, then **−** and **=**, also selects them. Use the wheel to zoom. Press **V** to hide the menu and center the camera on the machine.
+Use **Change Map** to switch between the rocky corridors of Needle Pass and the forested Caldera Basin. The game reloads at the deployment screen. Click a portrait and drag the scene to inspect any of the twelve units. The number row from **1** through **0**, then **−** and **=**, also selects them. Use the wheel to zoom. Press **V** to hide the menu and center the camera on the machine.
 
 **Press G for Unit Scale.** The deployment camera pulls back to show the twelve actual machines on their starting pads. Drag to orbit, use the wheel to zoom and click a machine or its name to inspect it. **V** hides the names and controls. **G** returns to the menu. This view always shows the full roster before you deploy, including reserve classes in Patrol.
 
@@ -54,22 +56,32 @@ The power readout shows demand divided by capacity. If demand exceeds supply, ex
 
 Each line starts on Auto. Click the plan name to cycle through Balanced, Raiding, Siege and Titan. Changing plan enables Auto. It spends only when that line is empty and keeps 90 alloy in reserve. Toggle Auto off for manual control. Use the tabs or **B** to browse classes, click a portrait to buy a unit or click a queue slot for a full refund. Losing a factory refunds its outstanding unit orders. Each line holds eight orders. The shared cap of 52 counts all deployed and queued mobile units. A completed unit waits if all exits are blocked.
 
+## Terrain
+
+The four terrain controls sit above the building cards. Each project spends **60 alloy** and takes **four seconds**. Start within 450 world units of a friendly ground unit or structure. Right-click or press Escape to cancel before committing.
+
+- **Raise** and **Lower** reshape the ground by up to 32 units per order. The brush has a 128-unit radius with a smooth edge.
+- **Level** grades the area toward the height you click.
+- **Ramp** joins two elevations. Drag 96 to 512 units across the ground and release. The preview shows both ends.
+
+The tools change Recoil's heightmap in eight steps. Existing foundations stay protected, and overlapping projects must wait. Brush edits stop at 64 units above or below the starting surface. Slope limits and the per-order height cap can leave a steep cliff impassable. Heavy impacts can also leave craters. A new skirmish resets the terrain.
+
 ## The twelve classes
 
 | Unit | Class and use | HP | Speed | Alloy | Build | Full / medium / distant triangles |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Mite | Micro raider. Run past heavy units to take undefended relays. | 155 | 176 | 24 | 2 s | 19,090 / 5,970 / 1,602 |
 | Wisp | Twin-fan skirmisher. Chase vulnerable targets and intercept gunships. | 350 | 132 | 50 | 4 s | 20,876 / 6,248 / 1,654 |
-| Strider | Bipedal line mech. Three-round bursts against ground and air. | 880 | 90 | 95 | 6 s | 55,196 / 16,667 / 4,509 |
-| Kiln | Riot walker. Clear clustered ground units at close range. | 1,240 | 78 | 110 | 7 s | 48,884 / 14,637 / 3,851 |
+| Strider | Bipedal line mech. Three-round bursts against ground and air. | 880 | 90 | 95 | 6 s | 55,196 / 16,665 / 4,507 |
+| Kiln | Riot walker. Clear clustered ground units at close range. | 1,240 | 78 | 110 | 7 s | 48,884 / 14,649 / 3,853 |
 | Needle | Wheeled sharpshooter. Fires a single high-damage beam, then reloads for 5.5 seconds. | 405 | 98 | 130 | 8 s | 30,636 / 9,296 / 2,530 |
-| Arc | EMP gunship. Disables lighter units in groups without dealing hull damage. Cannot capture. | 460 | 156 | 125 | 8 s | 21,476 / 6,440 / 1,710 |
+| Arc | EMP gunship. Disables lighter units in groups without dealing hull damage. Cannot capture. | 460 | 156 | 125 | 8 s | 21,788 / 6,532 / 1,736 |
 | Mender | Field repair drone. Restores up to 65 HP per second to one nearby ally. | 405 | 103 | 80 | 5 s | 20,900 / 6,240 / 1,656 |
 | Aegis | Wheeled defense radar. Reduces incoming damage to other nearby units by 35%. | 1,560 | 65 | 210 | 12 s | 33,872 / 10,724 / 2,912 |
-| Bastion | Armored six-legged assault walker. Anchors an advance. | 2,450 | 54 | 190 | 11 s | 46,880 / 14,620 / 3,992 |
+| Bastion | Armored six-legged assault walker. Anchors an advance. | 2,450 | 54 | 190 | 11 s | 46,880 / 14,620 / 3,990 |
 | Lance | Siege crawler. Indirect area fire from behind the line. | 530 | 62 | 145 | 9 s | 33,016 / 9,932 / 2,628 |
-| Tempest | Barrage tank. Six guided rockets per salvo, with the longest reach in the fleet. | 1,420 | 54 | 260 | 15 s | 35,384 / 10,468 / 2,830 |
-| Titan | Superheavy walking platform. Slow twin volleys and a crewed bridge. | 6,800 | 42 | 560 | 27 s | 52,768 / 15,868 / 4,216 |
+| Tempest | Barrage tank. Six guided rockets per salvo, with the longest reach in the fleet. | 1,420 | 54 | 260 | 15 s | 35,384 / 10,468 / 2,822 |
+| Titan | Superheavy walking platform. Slow twin volleys and a crewed bridge. | 6,800 | 42 | 560 | 27 s | 52,768 / 15,868 / 4,210 |
 
 Right-click a production card to select every deployed unit of that type. For example, select the Mites and right-drag across a flank to screen the slower platforms. Select the Tempests and tell them to hold the high ground. With no selection, right-click a relay badge to send autonomous reinforcements.
 
@@ -116,7 +128,9 @@ The armor shader combines metallic and roughness maps, a GGX specular response, 
 
 The scene pass extracts bright sources at half resolution before generating a mip chain. It combines narrow highlights, wider halos and horizontal streaks with depth-based ambient occlusion, edge smoothing, haze and deployment depth of field. The interface is drawn afterwards. The material and terrain passes use ordinary Recoil Lua rendering hooks. The engine needs no patches.
 
-Strider and Titan use two-link inverse kinematics with opposite knee bends. Their stance follows travel distance and their bodies settle as a foot lands. Walkers kick up dust as individual feet touch down. Tracked units and wheeled carriers leave paired ground marks. Wisp's exhaust follows the animated fans. Badly damaged units vent smoke and throw sparks. Hits, launches, projectile wakes and multi-stage ruptures use original sprites, including 16-frame smoke and fire animations. Rocket smoke drifts with the wind. Destruction displaces the background for a moment. Debris bounces, cools and leaves a charred patch. The renderer retains up to 40 wreck sites for 25 seconds each, and up to 64 projectile trails.
+All ten armed mobile units and the Citadel have rotating mounts with independent elevation. The Titan, Strider, Kiln and Bastion also angle their paired guns inward according to target distance, within the limits of the joints. Each round and its flash use the same muzzle. Tempest cycles through twelve launcher ports. Recoil skips rounds when a burst swings outside its firing arc.
+
+Mite and Kiln walk in diagonal pairs. Bastion alternates tripods. Strider and Titan use two-link inverse kinematics with opposite knee bends. Their stance follows travel distance and their bodies settle as a foot lands. Walkers kick up dust as individual feet touch down. Tracked units and wheeled carriers leave paired ground marks. Wisp's exhaust follows the animated fans. Badly damaged units vent smoke and throw sparks. Hits, launches, projectile wakes and multi-stage ruptures use original sprites, including 16-frame smoke and fire animations. Rocket smoke drifts with the wind. Destruction displaces the background for a moment. Debris bounces, cools and leaves a charred patch. The renderer retains up to 40 wreck sites for 25 seconds each, and up to 64 projectile trails.
 
 For a close-up, select a unit and press **F**, then **V**. Orbit with the middle mouse button and press **T** to see an individual volley. Both armies continue to fight.
 
@@ -130,24 +144,31 @@ python3 tools/models.py
 blender -b -t 2 --factory-startup -P tools/portraits.py
 blender -b -t 2 --factory-startup -P tools/lineup.py -- /tmp/Scale.png
 python3 tools/caldera.py
+python3 tools/caldera.py --needle
 python3 tools/audio.py
 python3 tools/particles.py
 python3 tools/drive.py
 ```
 
-- `python3 tests/geometry.py` uses NumPy to inspect all 17 articulated models. It checks per-piece bounds, paint boundaries, normals, indices, parent joints and triangle budgets.
+- `./tests/check.sh` runs the offline suite with Lua 5.1, Python and NumPy. It checks both maps for relief, level pads and connected low-slope routes. It also covers order handling, capture, victory, terrain edits, unit definitions, effects, economy, locomotion and meshes.
+- `./tests/rigs.sh` runs an instrumented, temporary copy of the game in headless Recoil on Linux. It measures muzzle, flash and projectile alignment across side and rear targets, tests foot contact through 80 frames of straight travel on level ground, and checks a terrain edit and reset. Walking tests do not establish adaptive foot placement on slopes.
+- `python3 tests/geometry.py` uses NumPy to inspect all 17 articulated models. It checks per-piece bounds, paint boundaries, normals, indices, parent joints, muzzle markers against visible barrel rims and triangle budgets.
 - `lua5.1 tests/industry.lua` exercises the synced economy and order handler with a stationary test world. It checks site ownership, construction damage, income, shortages, rally orders, refunds, blocked exits, fleet capacity and restart.
 - `lua5.1 tests/gait.lua` checks biped foot height, planted foot angles, stance speed and settling at rest on level ground.
-- `./tests/skirmish.sh` runs an accelerated Linux match in the actual headless engine with both armies automated. Close other copies first. It requires deployment, all three structures and both Citadel and factory output on each side, capture, combat and a winner within 30 simulated minutes. The standard Armada test checks combat activity for all twelve classes. A short match can end before a fragile unit deals damage, which fails the coverage check even when a side wins. Run `./tests/skirmish.sh patrol` and `./tests/skirmish.sh legion` for the other openings. The test tolerates Recoil's known headless groundFX atlas diagnostic. The graphical run is a separate check.
-- `./tests/graphics.sh` runs the graphical Linux build in a private Xvfb display. Install Xvfb and xdotool and close any other game in this checkout first. At the default resolution it also builds and selects a factory. It checks the renderer, Unit Scale view, contour pass, three mesh tiers, launch and impact lighting, destruction, speed changes and clean exit. ImageMagick's `import` lets it save screenshots alongside the log under `.runtime/graphics.*`. Run `CALDERA_ROSTER=1 ./tests/graphics.sh` to also capture all twelve live machines from the deployment menu.
+- `./tests/skirmish.sh` runs an accelerated Linux match in the actual headless engine with both armies automated. Close other copies first. It requires deployment, all three structures and both Citadel and factory output on each side, capture, combat and a winner within 30 simulated minutes. The standard Armada test checks combat activity for all twelve classes. A short match can end before a fragile unit deals damage, which fails the coverage check even when a side wins. Run `./tests/skirmish.sh patrol` and `./tests/skirmish.sh legion` for the other openings. The default map is Needle Pass. Use `./tests/skirmish.sh armada caldera` to test Caldera Basin. The test tolerates Recoil's known headless groundFX atlas diagnostic. The graphical run is a separate check.
+- `./tests/graphics.sh` runs the graphical Linux build in a private Xvfb display. Install Xvfb and xdotool and close any other game in this checkout first. At the default resolution it also raises terrain and builds and selects a factory. It checks the renderer, Unit Scale view, contour pass, three mesh tiers, launch and impact lighting, destruction, speed changes and clean exit. ImageMagick's `import` lets it save screenshots alongside the log under `.runtime/graphics.*`. Run `CALDERA_ROSTER=1 ./tests/graphics.sh` to also capture all twelve live machines from the deployment menu.
 - `./tools/package.sh` creates and verifies `.runtime/CalderaCommand.zip` with Info-ZIP. It excludes engine binaries, caches, development tools and tests.
-- `games/CalderaCommand.sdd/LuaRules/Gadgets/strategy.lua` owns the simulation. `config.lua` and `units/fleet.lua` under the game directory contain costs, objectives and unit properties. `LuaUI/main.lua` owns the camera, overlays and input. `maps/Caldera.sdd` contains the SMF/SMT map.
+- `games/CalderaCommand.sdd/LuaRules/Gadgets/strategy.lua` owns the simulation. `config.lua` and `units/fleet.lua` under the game directory contain costs, objectives and unit properties. `LuaUI/main.lua` owns the camera, overlays and input. `maps/Caldera.sdd` and `maps/NeedlePass.sdd` contain the SMF/SMT maps.
 
-This release covers one local skirmish map, one shared roster and an AI opponent. It has no network lobby, multiplayer mode, campaign or save system. Graphics tests used software OpenGL on Linux. Hardware performance and audio playback on physical speakers remain unverified.
+This release covers two local skirmish maps, one shared roster and an AI opponent. It has no network lobby, multiplayer mode, campaign or save system. Graphics tests used software OpenGL on Linux. Hardware performance and audio playback on physical speakers remain unverified.
 
 ## Credits and visual research
 
-The models, textures, map, portraits, synthesized soundtrack and effects were created for Caldera Command. The launchers obtain Recoil separately under its [upstream terms](https://github.com/beyond-all-reason/RecoilEngine). Rajdhani by Indian Type Foundry is bundled under the [SIL Open Font License](games/CalderaCommand.sdd/ui/OFL.txt). [meshoptimizer](https://github.com/zeux/meshoptimizer) is a build dependency.
+**Needle Pass** adapts the heightfield and ground texture of *Worm-Ridden Desert Needle Small 4.1* by qray and eronoobos under CC BY 3.0. See the [original source, license and changes](maps/NeedlePass.sdd/ATTRIBUTION.md). The extracted inputs are in `tools/terrain`. To extract them again, run `python3 tools/terrain/extract.py DIRECTORY` with the original SMF and SMT directory.
+
+[Zero-K's terraforming gadget](https://github.com/ZeroK-RTS/Zero-K/blob/master/LuaRules/Gadgets/unit_terraform.lua) informed the terrain tools. Caldera Command uses its own implementation in `LuaRules/earthworks.lua` with alloy costs and timed jobs. The movement configuration draws on [Beyond All Reason](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/master/gamedata/modrules.lua) and [Zero-K](https://github.com/ZeroK-RTS/Zero-K/blob/master/gamedata/modrules.lua). New installations enable advanced map shading, 8× terrain anisotropy, soft particles and 4096-pixel shadows.
+
+The models, unit textures, Caldera Basin, portraits, synthesized soundtrack and effects were created for Caldera Command. The launchers obtain Recoil separately under its [upstream terms](https://github.com/beyond-all-reason/RecoilEngine). Rajdhani by Indian Type Foundry is bundled under the [SIL Open Font License](games/CalderaCommand.sdd/ui/OFL.txt). [meshoptimizer](https://github.com/zeux/meshoptimizer) is a build dependency.
 
 The field visibility and silhouette pass used [Mechabellum deployment screenshots](https://github.com/LC1332/mechabellum-simulator/blob/main/data/screenshots/pic4.jpg) and [recorded play](https://github.com/niinja2/mechabellum-vision/blob/main/demo/glavni_demo.mp4) for unit spacing, team contrast and shapes at playing distance. Check design changes in Recoil at both deployment and combat zoom. UI portraits use separate studio lighting.
 

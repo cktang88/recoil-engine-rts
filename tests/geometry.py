@@ -52,15 +52,52 @@ class Geometry(unittest.TestCase):
                 pieces = self.read_model(model)
                 self.assertEqual(pieces['turret'][0], 'root')
                 self.assertEqual(pieces['pitch'][0], 'turret')
-                self.assertEqual(pieces['muzzle'][0], 'pitch')
-                if model in ('strider', 'bastion', 'kiln', 'tempest', 'titan'):
-                    self.assertEqual(pieces['muzzle2'][0], 'pitch')
+                self.assertIn('muzzle', pieces)
                 for i in range(1, legs.get(model, 0) + 1):
                     self.assertEqual(pieces[f'shin{i}'][0], f'thigh{i}')
                     self.assertEqual(pieces[f'foot{i}'][0], f'shin{i}')
                 for name in extras.get(model, ()):
                     self.assertIn(name, pieces)
                 self.assertTrue((MODELS.parent / 'ui' / f'{model}.png').is_file())
+
+    def test_muzzle_alignment(self):
+        # A named piece can be attached correctly yet sit between two barrels.
+        # Find the foremost ring of the local mesh and measure its center.
+        counts = dict(wisp=2, strider=2, bastion=2, kiln=2, tempest=12, titan=2)
+        for model in MOBILE + ('citadel',):
+            if model in ('mender', 'aegis'):
+                continue
+            with self.subTest(model=model):
+                parts = self.read_model(model)
+                self.assertEqual(parts['turret'][0], 'root')
+                self.assertEqual(parts['pitch'][0], 'turret')
+                count = counts.get(model, 1)
+                names = ['muzzle'] + [f'muzzle{i}' for i in range(2, count + 1)]
+                self.assertCountEqual(names, [n for n in parts if n.startswith('muzzle')])
+                self.assertEqual(len({parts[n][:2] for n in names}), count)
+                radius = {'wisp': .79, 'tempest': 2.96}.get(model, 4)
+                swivels = model in ('strider', 'kiln', 'bastion', 'titan')
+                if swivels:
+                    self.assertEqual({parts[n][0] for n in names}, {'port', 'starboard'})
+                    self.assertEqual(parts['port'][1][0], -parts['starboard'][1][0])
+                    self.assertLess(parts['port'][1][0], 0)
+                for name in names:
+                    parent, port, _, triangles = parts[name]
+                    if swivels:
+                        self.assertEqual(parts[parent][0], 'pitch')
+                        self.assertTrue(np.allclose(port[:2], 0))
+                    else:
+                        self.assertEqual(parent, 'pitch')
+                    self.assertEqual(triangles, 0)
+                    delta = parts[parent][2] - port
+                    near = delta[np.linalg.norm(delta[:, :2], axis=1) < radius]
+                    self.assertGreater(len(near), 0, name)
+                    tip = near[:, 2].max()
+                    self.assertTrue(-.3 < tip <= 0, (name, tip))
+                    rim = near[near[:, 2] > tip - .002, :2]
+                    self.assertGreaterEqual(len(rim), 4)
+                    center = (rim.max(axis=0) + rim.min(axis=0)) / 2
+                    self.assertLess(np.linalg.norm(center), .02, name)
 
     def test_industry_rigs(self):
         for name, joints in {'generator': ('rotor',), 'extractor': ('rotor',),

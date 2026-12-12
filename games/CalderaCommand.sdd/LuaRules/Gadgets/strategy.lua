@@ -6,6 +6,8 @@ end
 if not gadgetHandler:IsSyncedCode() then return false end
 
 local cfg = VFS.Include("config.lua")
+local works = VFS.Include("LuaRules/earthworks.lua")
+local earthSerial=0
 local testOption = Spring.GetModOptions().autotest
 local test = testOption == true or tostring(testOption) == "1"
 local publish = Spring.SetGameRulesParam
@@ -70,6 +72,13 @@ end
 
 local function report()
     publish("seconds",seconds)
+    local jobs=works.jobs()
+    publish("earthCount",#jobs)
+    for i,job in ipairs(jobs) do
+        for _,key in ipairs({"x","z","ex","ez","kind","remaining"}) do
+            publish("earth"..i..key,job[key])
+        end
+    end
     for side=0,1 do
         local t = teams[side]
         publish("score"..side,t.score)
@@ -595,6 +604,7 @@ function gadget:GameFrame(frame)
     for s=0,1 do if not teams[s].hq then finish(1-s,2) return end end
     local elapsed = frame-startFrame
     if elapsed<=0 or elapsed%15~=0 then return end
+    works.tick()
     seconds = math.floor(elapsed/30)
     local held = relays()
     for s=0,1 do
@@ -679,6 +689,9 @@ function gadget:RecvLuaMsg(msg,player)
         for s=0,1 do
             for _,id in ipairs(Spring.GetTeamUnits(s)) do Spring.DestroyUnit(id,false,true) end
         end
+        works.reset()
+        -- Clear both manual earthworks and impact craters between skirmishes.
+        Spring.RevertHeightMap(0,0,Game.mapSizeX,Game.mapSizeZ,1)
         reset()
     elseif cmd=="exit" and winner~=-1 then
         Spring.GameOver({winner})
@@ -689,6 +702,11 @@ function gadget:RecvLuaMsg(msg,player)
     elseif cmd=="priority" then
         local t,i=teams[0],tonumber(arg)
         if nodes[i] then t.priority=t.priority==i and 0 or i end
+    elseif cmd=="terrain" then
+        local ok,msg=works.start(teams[0],arg,tonumber(args[3]),tonumber(args[4]),tonumber(args[5]),tonumber(args[6]))
+        earthSerial=earthSerial+1
+        publish("earthResult",ok and arg:upper().."    /    WORK STARTED" or msg)
+        publish("earthSerial",earthSerial)
     elseif cmd=="build" then
         local success=build(teams[0],tonumber(arg))
         publish("buildSite",success and tonumber(arg) or 0)
