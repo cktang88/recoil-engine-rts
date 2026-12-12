@@ -7,6 +7,9 @@ if not gadgetHandler:IsSyncedCode() then return false end
 
 local cfg = VFS.Include("config.lua")
 local works = VFS.Include("LuaRules/earthworks.lua")
+local formations=VFS.Include("LuaRules/formation.lua")
+local tactics=VFS.Include("LuaRules/tactics.lua")
+local nav,volleys=tactics.nav,tactics.volleys
 local earthSerial=0
 local testOption = Spring.GetModOptions().autotest
 local test = testOption == true or tostring(testOption) == "1"
@@ -36,7 +39,9 @@ local function create(name,x,z,team)
 end
 
 local function setOrder(u,mode,manual)
-    u.rally=nil
+    tactics.clear(u)
+    formations.release(u)
+    u.rally,u.advance=nil,nil
     u.mode, u.manual, u.destination, u.repair = mode, manual, nil, false
     Spring.SetUnitRulesParam(u.id,"order",mode)
     Spring.SetUnitRulesParam(u.id,"repairing",0)
@@ -109,6 +114,7 @@ local function report()
 end
 
 local function reset()
+    volleys.reset()
     training=false
     publish("training",0)
     publish("trainingMoved",0)
@@ -261,7 +267,28 @@ function gadget:UnitPreDamaged(id,def,team,damage,paralyzer,weapon,projectile,at
     return damage,1
 end
 
+-- light_events watches every projectile and explosion for both gadgets.
+function gadget:ProjectileCreated(pid,owner,weapon)
+    volleys.created(pid,owner,weapon)
+end
+
+function gadget:ProjectileDestroyed(pid)
+    volleys.destroyed(pid)
+end
+
+function gadget:Explosion(weapon,x,y,z,owner,pid)
+    if pid then volleys.destroyed(pid) end
+    return false
+end
+
+if GG then
+    GG.calderaBlockShot=function(id,target)
+        return tactics.block(soldiers and soldiers[id],target)
+    end
+end
+
 function gadget:UnitDestroyed(id,def,team)
+    volleys.dead(id)
     if not startFrame or winner ~= -1 or not teams[team] then return end
     local t = teams[team]
     if id == t.hq then t.hq = nil end
@@ -431,7 +458,7 @@ local function produce(t,line,rate)
             local u=recruit(t,name,x,z)
             if line.rally then
                 u.rally=line.rally
-                order(u.id,CMD.MOVE,ground(unpack(u.rally)),0)
+                nav.move(u,CMD.MOVE,ground(unpack(u.rally)))
             end
             table.remove(line.queue,1)
             line.work=0
@@ -494,7 +521,7 @@ local function move(u,destination,p,x,z,retreat)
     local a = u.slot*2.4
     local radius = (retreat or destination==0) and 200 or 56+(u.slot%3)*25
     local target = ground(p[1]+math.cos(a)*radius,p[2]+math.sin(a)*radius)
-    order(u.id,retreat and CMD.MOVE or CMD.FIGHT,target,0)
+    nav.move(u,retreat and CMD.MOVE or CMD.FIGHT,target)
     u.destination = destination
 end
 
@@ -504,7 +531,12 @@ local function manualOrder(u)
         u.manual = nil
         return
     end
-    if m then order(u.id,m.cmd,m.params,0) end
+    if m and m.cmd==CMD.MOVE then
+        nav.move(u,m.cmd,m.params)
+    elseif m then
+        order(u.id,m.cmd,m.params,0)
+        u.destination=-2
+    end
 end
 
 -- A repair pulse costs no commands. Even a manually parked drone works,
@@ -556,7 +588,33 @@ local function escort(t,u,x,z)
     return true
 end
 
+-- A nearby platoon starts a Strike together. The march ends on contact,
+-- leaving individual attack ranges and any last corner to the firing planner.
+local function strike(units,base)
+    local group,sx,sz={},0,0
+    for _,u in ipairs(units) do
+        if not u.repair and not u.rally and not support[u.name] and u.name~="arc" then
+            local x,_,z=Spring.GetUnitPosition(u.id)
+            if distance(x,z,base)>1150 and #Spring.GetUnitsInCylinder(x,z,550,1-u.team)==0 then
+                group[#group+1]=u
+                sx,sz=sx+x,sz+z
+            end
+        end
+    end
+    if #group<2 then return end
+    local dx,dz=sx/#group-base[1],sz/#group-base[2]
+    local length=math.sqrt(dx*dx+dz*dz)
+    if length<900 then return end
+    local slots=formations.assign(group,base[1]+dx*800/length,base[2]+dz*800/length)
+    for i,u in ipairs(group) do
+        u.advance=ground(slots[i][1],slots[i][2])
+        nav.move(u,CMD.MOVE,u.advance)
+    end
+    formations.pace(group,slots)
+end
+
 local function guide(t)
+    local frame=Spring.GetGameFrame()
     local load = {[0]=0}
     for i in ipairs(nodes) do load[i]=0 end
     local home,enemy = cfg.bases[t.team],teams[1-t.team]
@@ -572,23 +630,40 @@ local function guide(t)
             Spring.SetUnitHealth(id,hp)
         end
         if not u.repair and hp<max*0.28 and u.mode~=doctrine.retreat then
+            formations.release(u)
+            tactics.clear(u)
+            u.advance=nil
             u.repair = true
             Spring.SetUnitRulesParam(id,"repairing",1)
         elseif u.repair and hp>=max*0.95 then
+            tactics.clear(u)
             u.repair, u.destination = false,nil
             Spring.SetUnitRulesParam(id,"repairing",0)
             manualOrder(u)
         end
 
+        formations.tick(u,x,z,frame)
         if u.rally and (u.repair or distance(x,z,u.rally)<68 or Spring.GetUnitCommandCount(id)==0) then
             u.rally=nil
         end
-        if u.rally then
-            -- Finish the factory waypoint before the unit joins its doctrine.
+        if u.advance and ((x-u.advance[1])^2+(z-u.advance[3])^2<105^2
+            or Spring.GetUnitCommandCount(id)==0 or #Spring.GetUnitsInCylinder(x,z,550,enemy.team)>0) then
+            formations.release(u)
+            u.advance,u.route=nil,nil
+        end
+        local focus=u.manual and u.manual.cmd==CMD.ATTACK and u.manual.params[1]
+            or u.mode==doctrine.assault and enemy.hq
+        if u.rally or u.advance then
+            nav.check(u,x,z,frame)
         elseif u.repair or u.mode==doctrine.retreat then
+            nav.check(u,x,z,frame)
             move(u,-1,home,x,z,true)
         elseif support[u.name] and u.mode>=doctrine.capture and u.mode<=doctrine.assault then
             if not escort(t,u,x,z) then move(u,-1,home,x,z,true) end
+        elseif support[u.name] then
+            nav.check(u,x,z,frame)
+        elseif tactics.update(u,x,z,frame,focus) then
+            -- Keep an active firing approach or evasive move intact.
         elseif u.mode==doctrine.assault then
             if u.destination~=-2 or Spring.GetUnitCommandCount(id)==0 then
                 order(id,CMD.ATTACK,{enemy.hq},0)
@@ -627,11 +702,13 @@ local function opponent()
                 Spring.SetUnitRulesParam(u.id,"order",mode)
             end
         end
+        if mode==doctrine.assault then strike(t.army,cfg.bases[0]) end
     end
     return true
 end
 
 function gadget:GameFrame(frame)
+    if frame%15==0 then volleys.tick(frame) end
     if not startFrame or winner~=-1 then return end
     for s=0,1 do if not teams[s].hq then finish(1-s,2) return end end
     local elapsed = frame-startFrame
@@ -681,40 +758,21 @@ local function formation(args,line)
     local ax,az = tonumber(args[2]),tonumber(args[3])
     if not ax or not az then return end
     local units = selection(args,line and 6 or 4)
-    local dx,dz = 0,0
+    local bx,bz
     if line then
-        local bx,bz = tonumber(args[4]),tonumber(args[5])
+        bx,bz = tonumber(args[4]),tonumber(args[5])
         if not bx or not bz then return end
-        dx,dz = bx-ax,bz-az
-        -- Preserve lateral ordering along a drawn front to minimize crossings.
-        local projection = {}
-        for _,u in ipairs(units) do
-            local x,_,z = Spring.GetUnitPosition(u.id)
-            projection[u] = x*dx + z*dz
-        end
-        local sorted = {unpack(units)}
-        table.sort(sorted,function(a,b) return projection[a]<projection[b] end)
-        units = sorted
     end
-    local spacing=44
-    for _,u in ipairs(units) do spacing=math.max(spacing,cfg.roster[u.name].radius*2+6) end
-    local cols = math.ceil(math.sqrt(#units))
+    local slots=formations.assign(units,ax,az,bx,bz)
     local relayMove = training and not line and distance(ax,az,cfg.nodes[1])<=160
     for i,u in ipairs(units) do
-        local x,z
-        if line then
-            local f = #units==1 and 0.5 or (i-1)/(#units-1)
-            x,z = ax+f*dx,az+f*dz
-        else
-            x = ax+((i-1)%cols-(cols-1)/2)*spacing
-            z = az+(math.floor((i-1)/cols)-(math.ceil(#units/cols)-1)/2)*spacing
-        end
-        direct(u,CMD.MOVE,ground(x,z))
+        direct(u,CMD.MOVE,ground(slots[i][1],slots[i][2]))
         if relayMove and u.name~="arc" then
             publish("trainingMoved",1)
             relayMove=false
         end
     end
+    formations.pace(units,slots)
 end
 
 function gadget:RecvLuaMsg(msg,player)
@@ -786,6 +844,7 @@ function gadget:RecvLuaMsg(msg,player)
             setOrder(u,doctrine[cmd])
             order(u.id,CMD.STOP,{},0)
         end
+        if cmd=="assault" then strike(units,cfg.bases[1]) end
     elseif cmd=="move" or cmd=="line" then
         formation(args,cmd=="line")
     elseif cmd=="attack" then
@@ -794,7 +853,9 @@ function gadget:RecvLuaMsg(msg,player)
             for _,u in ipairs(selection(args,3)) do
                 if support[u.name] then
                     setOrder(u,doctrine.assault)
-                else
+                elseif not Spring.GetUnitWeaponTestTarget or Spring.GetUnitWeaponTestTarget(u.id,1,target) then
+                    -- Ground-only members of a mixed squad keep their orders
+                    -- when the player focuses an aircraft.
                     direct(u,CMD.ATTACK,{target})
                 end
             end

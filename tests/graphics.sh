@@ -132,6 +132,7 @@ fi
 xdotool key v
 sleep .6
 xdotool key Return
+sleep 2
 # Focus the middle relay at the default resolution, see combat without HUD.
 if [[ "$w" == 1280 && "$h" == 800 ]]; then
     # Reserve alloy for terrain and construction. Allow the opening
@@ -189,6 +190,16 @@ wait_for_graphics "Speed set to 0.2"
 xdotool key t
 wait_for_graphics "Speed set to 1.0"
 snapshot_graphics interface
+# Exercise the actual right-drag layout before committing an order.
+xdotool key ctrl+a
+sleep .5
+xdotool mousemove --window "$window" "$((w*3/8))" "$((h*3/8))" mousedown 3
+sleep .4
+xdotool mousemove --window "$window" "$((w*5/8))" "$((h/2))"
+sleep .8
+snapshot_graphics formation
+xdotool mouseup 3
+sleep .4
 xdotool key Tab
 sleep .8
 snapshot_graphics overview

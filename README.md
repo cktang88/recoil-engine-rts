@@ -2,7 +2,7 @@
 
 Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-time, single-player skirmish built for the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Give the fleet a standing order, direct reinforcements to a contested relay, or draw a formation for a single squad. Both sides can see the whole map.
 
-[Download Alpha 3](https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/downloads/v1.0.0-alpha.3/CalderaCommand.zip) · [Gameplay videos](#gameplay-videos) · [Launch the game](#launch) · [Play the tutorial](#play-the-tutorial) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls)
+[Download Alpha 4](https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/downloads/v1.0.0-alpha.4/CalderaCommand.zip) · [Gameplay videos](#gameplay-videos) · [Launch the game](#launch) · [Play the tutorial](#play-the-tutorial) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls) · [Squad tactics](#squad-tactics)
 
 [![Titan firing its second round as the first strikes Bastion on Needle Pass](docs/screenshots/contact.jpg)][contact]
 
@@ -140,7 +140,7 @@ With an empty selection, a standing order applies to all units and future reinfo
 | Ctrl+A, X or click empty terrain | Select all, or clear the selection |
 | Ctrl+6 through Ctrl+9, then 6–9 | Save or recall a group |
 | Right-click terrain or an enemy | Move or focus the selected force |
-| Right-drag | Preview and assign a front line, keeping lateral order |
+| Right-drag | Preview a formation and release to move. Short fronts fold into ranks |
 | Minimap left / right click | Move the camera / order movement |
 | WASD, Q/E, middle drag, wheel | Pan, rotate, orbit or tilt, zoom |
 | F | Follow the first selected unit. Press again or pan to release |
@@ -148,6 +148,18 @@ With an empty selection, a standing order applies to all units and future reinfo
 | T | Toggle quarter speed in battle, including while the HUD is hidden |
 | Space, Tab | Jump home or zoom out to the map |
 | H, Escape | Field guide or pause menu with music, withdrawal and quit |
+
+## Squad tactics
+
+Try selecting a Titan, a Bastion and a Wisp. **Right-click open ground** to send them together. Nearby ground units match arrival times, then regain full speed on contact, at the destination or when you change orders. A detour lets a lagging unit speed up. Aircraft fly independently. **Right-drag** to set the width of the front. The circles show each hull's destination. Leave more space for heavy walkers and use a short drag to stack ranks. If a slot lands on a structure or steep slope, the squad looks for nearby clear ground.
+
+![A right-drag preview on Needle Pass shows 15 cyan circles sized for the hulls in the formation](docs/screenshots/formation.jpg)
+
+- **Secure and Guard** let Needle, Lance, Tempest and Wisp back away from a shorter-ranged opponent during reload or when it closes fast. They check for room to move and a clear shot from the new position. **Hold** keeps them in place. Direct moves also take priority over kiting.
+- **Strike** groups ground units for the approach to the opposing Citadel. On contact each unit closes to its own range. **Recall** breaks the march immediately.
+- **Right-click an enemy** to concentrate fire. Ground-only units keep their previous order if you choose an aircraft. Ground units with an obstructed shot look for a reachable side angle and resume the attack when the mount can fire. Press **1** to return to autonomous play.
+
+When choosing their own targets, units account for teammates already lining up shots, projectiles in flight and nearby Aegis protection. Arc tracks EMP separately. A squad can finish several weak opponents in one volley. Direct focus fire overrides damage sharing. Estimates can be wrong when shots miss, splash hits several targets or an escort moves. Terrain searches are local and bounded, so a sealed ridge or a crowded pass can still call for a manual waypoint.
 
 ## Rendering
 
@@ -192,6 +204,8 @@ python3 tools/drive.py
 ```
 
 - `./tests/check.sh` runs the offline suite with Lua 5.1, Python and NumPy. It checks both maps for relief, level pads and connected low-slope routes. It also covers order handling, capture, victory, terrain edits, unit definitions, effects, economy, locomotion and meshes.
+- `./tests/navigation.sh` checks Titan and Bastion in headless Recoil against an L-shaped corner, a blocked destination, a wall and an elevated target. The firing tests require actual damage after a change of angle.
+- `./tests/navigation.sh coordination` checks first-volley target splitting, reload movement against a Hold control, mixed-speed group arrival, independent aircraft, Strike and Recall. The offline suite also checks hull spacing, shields, EMP, command priority, reservation expiry and recycled IDs.
 - `./tests/rigs.sh` runs an instrumented, temporary copy of the game in headless Recoil on Linux. It checks independent barrel travel and recovery, measures muzzle, flash and projectile alignment across side and rear targets, tests foot contact through 80 frames of straight travel on level ground, and checks a terrain edit and reset. Walking tests do not establish adaptive foot placement on slopes.
 - `python3 tests/geometry.py` uses NumPy to inspect all 17 articulated models. It checks per-piece bounds, paint boundaries, normals, indices, parent joints, muzzle markers against visible barrel rims and triangle budgets.
 - `lua5.1 tests/industry.lua` exercises the synced economy and order handler with a stationary test world. It checks site ownership, construction damage, income, shortages, rally orders, refunds, blocked exits, fleet capacity and restart.
@@ -207,6 +221,8 @@ This release covers two local skirmish maps, one shared roster and an AI opponen
 ## Credits and visual research
 
 **Needle Pass** adapts the heightfield and ground texture of *Worm-Ridden Desert Needle Small 4.1* by qray and eronoobos under CC BY 3.0. See the [original source, license and changes](maps/NeedlePass.sdd/ATTRIBUTION.md). The extracted inputs are in `tools/terrain`. To extract them again, run `python3 tools/terrain/extract.py DIRECTORY` with the original SMF and SMT directory.
+
+The squad logic draws on Zero-K's [tactical AI](https://github.com/ZeroK-RTS/Zero-K/blob/master/LuaRules/Gadgets/unit_tactical_ai.lua), [target priority](https://github.com/ZeroK-RTS/Zero-K/blob/master/LuaRules/Gadgets/unit_target_priority.lua) and [overkill prevention](https://github.com/ZeroK-RTS/Zero-K/blob/master/LuaRules/Gadgets/unit_overkill_prevention.lua). Caldera's formation, navigation, tactics and volley modules are original implementations for this roster.
 
 [Zero-K's terraforming gadget](https://github.com/ZeroK-RTS/Zero-K/blob/master/LuaRules/Gadgets/unit_terraform.lua) informed the terrain tools. Caldera Command uses its own implementation in `LuaRules/earthworks.lua` with alloy costs and timed jobs. The movement configuration draws on [Beyond All Reason](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/master/gamedata/modrules.lua) and [Zero-K](https://github.com/ZeroK-RTS/Zero-K/blob/master/gamedata/modrules.lua). New installations enable advanced map shading, 8× terrain anisotropy and 4096-pixel shadows. The game disables particle depth softening because it hid muzzle flashes, debris and smoke in the Linux software OpenGL test.
 

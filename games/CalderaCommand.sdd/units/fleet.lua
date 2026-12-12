@@ -11,6 +11,7 @@ local function chassis(id,name,size,hp,speed,volume)
     energyCost=0, buildTime=1, sightDistance=780, seismicSignature=0,
     canMove=mobile,canPatrol=mobile,canGuard=mobile,canFight=mobile,
     canAttack=armed,canStop=true, canSelfDestruct=false, moveState=0,
+    rSpeed=({needle=72,lance=41,tempest=36,wisp=96})[id],
     speed=speed, maxAcc=0.32,maxDec=0.45,
     turnRate=id=="wisp" and 1500 or 940, turnInPlace=true,
     turnInPlaceAngleLimit=92, turnInPlaceSpeedLimit=speed/60,

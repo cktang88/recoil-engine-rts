@@ -64,6 +64,16 @@ send("attack "..enemy.id.." "..right.id.." "..unit("mender").id)
 assert(right.cmd==CMD.ATTACK and right.params[1]==enemy.id)
 tick(.5)
 assert(unit("mender").cmd==CMD.GUARD,"support unit must escort on attack")
+-- A mixed selection should never cause a ground-only unit to chase air.
+local gunship=unit("arc",1)
+Spring.GetUnitWeaponTestTarget=function(id,weapon,target)
+    assert(weapon==1 and target==gunship.id)
+    return units[id].name~="mite"
+end
+send("attack "..gunship.id.." "..mid.id.." "..right.id)
+assert(mid.cmd==CMD.ATTACK and mid.params[1]==gunship.id)
+assert(right.cmd==CMD.ATTACK and right.params[1]==enemy.id)
+Spring.GetUnitWeaponTestTarget=nil
 send("defend")
 assert(rules.doctrine==2)
 send("production 0 train mite")

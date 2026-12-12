@@ -265,6 +265,10 @@ local function kick(index)
   WaitForMove(tube,z_axis)
   Move(tube,z_axis,0,stroke*(heavy and 1.35 or 6))
 end
+function script.BlockShot1(target)
+    return GG and GG.calderaBlockShot and GG.calderaBlockShot(unitID,target) or false
+end
+
 -- Recoil calls Shot for each round, just before querying the muzzle.
 function script.Shot1()
   port=port%#ports+1

@@ -11,6 +11,7 @@ local wakes=VFS.Include("LuaUI/wakes.lua")
 local wreckage=VFS.Include("LuaUI/wreckage.lua")
 local energy=VFS.Include("LuaUI/energy.lua")
 local cfg = VFS.Include("config.lua")
+local formations=VFS.Include("LuaRules/formation.lua")
 local works=VFS.Include("LuaRules/earthworks.lua")
 local terrainTools={
   raise="Build up an embankment",
@@ -35,11 +36,11 @@ local page,formation=1,"armada"
 local modes = {"capture","defend","assault","retreat","stop"}
 local labels = {"Secure","Guard","Strike","Recall","Hold"}
 local orders = {
-  "Split up and take relays. Reinforce threatened sectors.",
+  "Take relays. Ranged units kite while reloading.",
   "Protect owned relays and keep a reserve at home.",
-  "Push through to destroy their Citadel.",
+  "March together, then attack the enemy Citadel.",
   "Regroup at the Citadel to repair.",
-  "Stop moving and fire on targets in range.",
+  "Stand still and share targets. No kiting.",
 }
 local letters = {"A","B","C","D","E"}
 local difficulties = {"CADET","STANDARD","VETERAN"}
@@ -649,7 +650,8 @@ local function guide()
     {"AUTONOMY","Orders affect the whole fleet unless you select a squad."},
     {"REPAIRS","Damaged units fall back below 28% and return at 95%."},
     {"LEFT DRAG","Select a squad. Shift adds units. Click ground to clear."},
-    {"RIGHT DRAG","Draw a front. Right-click to move or focus an enemy."},
+    {"RIGHT DRAG","Draw a front. Short lines fold into ranks."},
+    {"RIGHT CLICK","Move together or focus fire on one enemy."},
     {"CTRL + 6 TO 9","Save a group. Press its number to recall it."},
     {"WASD   /   Q E","Pan or rotate. Drag middle to tilt. Scroll to zoom."},
     {"F   /   SPACE   /   TAB","Follow a unit, return to base or see the whole map."},
@@ -657,8 +659,8 @@ local function guide()
     {"ESC   /   H","Pause or open this guide."},
   }
   for i,row in ipairs(rows) do
-    text(row[1],x+34,y+512-i*23,17,cyan)
-    text(row[2],x+198,y+512-i*23,18,bright,nil,true)
+    text(row[1],x+34,y+515-i*22,17,cyan)
+    text(row[2],x+198,y+515-i*22,18,bright,nil,true)
   end
   button(x+34,y+26,632,43,"BACK",function() help=false end,true)
 end
@@ -1368,10 +1370,19 @@ function DrawWorld()
     local x,y=S.GetMouseState()
     local p=fieldPoint(x,y)
     if p then
-      local count=#selection>0 and #selection or rule("count0")
-      for i=1,count do
-        local f=count==1 and .5 or (i-1)/(count-1)
-        ring(drag.p[1]+(p[1]-drag.p[1])*f,drag.p[3]+(p[3]-drag.p[3])*f,19,cyan,.87)
+      -- Draw the same slots the simulation will assign, including folded
+      -- ranks on a short drag and individual clearance for large units.
+      local squad={}
+      for _,id in ipairs(#selection>0 and selection or S.GetTeamUnits(0)) do
+        if isMobile(id) then
+          squad[#squad+1]={id=id,name=UnitDefs[S.GetUnitDefID(id)].name}
+        end
+      end
+      local moved=math.abs(x-drag.x)+math.abs(y-drag.y)>9
+      local slots=formations.assign(squad,math.floor(drag.p[1]),math.floor(drag.p[3]),
+          moved and math.floor(p[1]) or nil,moved and math.floor(p[3]) or nil)
+      for i,slot in ipairs(slots) do
+        ring(slot[1],slot[2],cfg.roster[squad[i].name].radius,cyan,.87)
       end
     end
   end
