@@ -1,0 +1,154 @@
+# Caldera Command
+
+Command a combined-arms force in **Caldera Basin**, a real-time, single-player skirmish built for the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Give the fleet a standing order, direct reinforcements to a contested relay, or draw a formation for a single squad. Both sides can see the whole map.
+
+[Launch the game](#launch) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Field controls](#field-controls)
+
+![Vanguard and Sovereign forces fighting over the central relay in Caldera Basin](docs/screenshots/relay-battle.jpg)
+
+## In-game screenshots
+
+| Choose a starting force | Compare all twelve units |
+| --- | --- |
+| [![Deployment screen with the Titan selected](docs/screenshots/deployment.jpg)](docs/screenshots/deployment.jpg) | [![The twelve unit classes arranged around the Citadel at their in-game scale](docs/screenshots/unit-scale.jpg)](docs/screenshots/unit-scale.jpg) |
+| **Power a production line** | **Reinforce a captured relay** |
+| [![An extractor, generator and active factory with its own unit queue](docs/screenshots/industry.jpg)](docs/screenshots/industry.jpg) | [![A forward factory producing reinforcements at Relay A with a rally point to the east](docs/screenshots/forward-factory.jpg)](docs/screenshots/forward-factory.jpg) |
+
+## Launch
+
+Extract the entire ZIP into a writable directory, or use the repository directly. Use a desktop with an OpenGL graphics driver. The launchers download the pinned [Recoil 2026.09.03 release](https://github.com/beyond-all-reason/RecoilEngine/releases/tag/2026.09.03) from GitHub on first launch, verify its SHA-256, and install it under `.runtime`. After that you can play offline. No BAR installation, lobby or account is required.
+
+- **Linux x86-64** needs Bash, curl, sha256sum and 7-Zip (`7z`, `7zz` or `7za`). On Debian or Ubuntu, install `curl` and `7zip` or `p7zip-full`. Run `./play.sh` in this folder. If an extractor dropped the executable bit, use `bash play.sh`. Use `./play.sh --install` to prepare the engine without opening a window.
+- **Windows x64** needs curl.exe, Windows PowerShell and [7-Zip](https://www.7-zip.org/). Double-click `play.cmd`. The Windows engine archive has been verified. The launcher was developed on Linux and still needs a test on Windows.
+
+The default window is 1280 × 800. To change it, close the game and adjust `XResolutionWindowed`, `YResolutionWindowed` or `Fullscreen` in `.runtime/engine/caldera.cfg` on Linux or `.runtime/windows/caldera.cfg` on Windows. The first run seeds this file from `settings.cfg`. Launching uses Recoil's isolation and local-only options. The engine log is `infolog.txt` in that same runtime directory.
+
+## Your first match
+
+Click a portrait and drag the scene to inspect any of the twelve units. The number row from **1** through **0**, then **−** and **=**, also selects them. Use the wheel to zoom. Press **V** to hide the menu and center the camera on the machine.
+
+**Press G for Unit Scale.** The deployment camera pulls back to show the twelve actual machines on their starting pads. Drag to orbit, use the wheel to zoom and click a machine or its name to inspect it. **V** hides the names and controls. **G** returns to the menu. This view always shows the full roster before you deploy, including reserve classes in Patrol.
+
+Both sides start with the same force. **Patrol** fields ten units and leaves the gunships, radar carriers, barrage tanks and Titans for production. **Armada** starts with one of each class. **Legion** deploys 32 units per side, including a screen of nine Mites. Choose **Cadet**, **Standard** or **Veteran** and press **Enter**. Your blue Vanguard fleet starts with **Secure** and automatic production. The orange Sovereign fleet's build plan, mobilization delay, income and willingness to attack your base depend on difficulty.
+
+1. **Take three relays.** Keep an unstunned ground unit in the marked circle. Up to three units accelerate capture. Opposing forces inside the circle freeze progress. Enemy ownership breaks at neutral before a takeover.
+2. **Select a priority.** Right-click a relay diamond in the top bar. A cyan line marks it. Autonomous squads weight this sector more heavily, then release excess units to other fronts. Right-click it again to clear. Left-click to jump there.
+3. **Build your economy.** Click **Extractor** above the fleet orders, then click a gold site in the world or on the minimap. Build a second extractor, a generator and a factory as funds allow. The Citadel trains reinforcements while you build.
+4. **Win by territory or by destroying the enemy Citadel.** Holding 3, 4 or 5 relays earns 1, 2 or 3 points per second. First to 480 wins. Choose New Skirmish after the result to play again.
+
+## Industry and production
+
+You start with **420 alloy** and **3 power**. Your Citadel earns 7 alloy per second, and each relay adds 2 per second. Construction spends alloy immediately. Select a structure to show its sites. Escape or right-click cancels placement before you spend. Move ground units off a blocked site before ordering construction.
+
+| Structure | Alloy | Time | Grid | Function |
+| --- | ---: | ---: | --- | --- |
+| Extractor | 80 | 7 s | Uses 1 | Produces 6 alloy per second at full power |
+| Generator | 110 | 9 s | Adds 6 | Restores output or supports expansion |
+| Factory | 210 | 14 s | Uses 3 | Trains any of the twelve classes in parallel with your other lines |
+
+Each base has two sites of each type. Each relay unlocks an additional extractor and factory site while you hold it. Losing the relay leaves existing construction and buildings in your hands. The enemy can destroy them, including during construction. The current relay owner can rebuild on a cleared site.
+
+The power readout shows demand divided by capacity. If demand exceeds supply, extractors and factories run at the available fraction. For instance, one extractor and one factory on the initial grid run at 75%. The combined extractor income rounds down to whole alloy. The Citadel has independent power. A disabled building temporarily stops working and drops off the grid.
+
+**Manage a line** by clicking its building or label. Click the name above the production cards to cycle between the Citadel and finished factories. Right-click that name to move the camera there. Use **Set Rally** and click terrain or the minimap to route new units through a waypoint before they follow fleet orders. **Clear** removes the waypoint for future units.
+
+Each line starts on Auto. Click the plan name to cycle through Balanced, Raiding, Siege and Titan. Changing plan enables Auto. It spends only when that line is empty and keeps 90 alloy in reserve. Toggle Auto off for manual control. Use the tabs or **B** to browse classes, click a portrait to buy a unit or click a queue slot for a full refund. Losing a factory refunds its outstanding unit orders. Each line holds eight orders. The shared cap of 52 counts all deployed and queued mobile units. A completed unit waits if all exits are blocked.
+
+## The twelve classes
+
+| Unit | Class and use | HP | Speed | Alloy | Build | Full / medium / distant triangles |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Mite | Micro raider. Run past heavy units to take undefended relays. | 155 | 176 | 24 | 2 s | 19,090 / 5,970 / 1,602 |
+| Wisp | Twin-fan skirmisher. Chase vulnerable targets and intercept gunships. | 350 | 132 | 50 | 4 s | 20,876 / 6,248 / 1,654 |
+| Strider | Bipedal line mech. Three-round bursts against ground and air. | 880 | 90 | 95 | 6 s | 55,196 / 16,667 / 4,509 |
+| Kiln | Riot walker. Clear clustered ground units at close range. | 1,240 | 78 | 110 | 7 s | 48,884 / 14,637 / 3,851 |
+| Needle | Wheeled sharpshooter. Fires a single high-damage beam, then reloads for 5.5 seconds. | 405 | 98 | 130 | 8 s | 30,636 / 9,296 / 2,530 |
+| Arc | EMP gunship. Disables lighter units in groups without dealing hull damage. Cannot capture. | 460 | 156 | 125 | 8 s | 21,476 / 6,440 / 1,710 |
+| Mender | Field repair drone. Restores up to 65 HP per second to one nearby ally. | 405 | 103 | 80 | 5 s | 20,900 / 6,240 / 1,656 |
+| Aegis | Wheeled defense radar. Reduces incoming damage to other nearby units by 35%. | 1,560 | 65 | 210 | 12 s | 33,872 / 10,724 / 2,912 |
+| Bastion | Armored six-legged assault walker. Anchors an advance. | 2,450 | 54 | 190 | 11 s | 46,880 / 14,620 / 3,992 |
+| Lance | Siege crawler. Indirect area fire from behind the line. | 530 | 62 | 145 | 9 s | 33,016 / 9,932 / 2,628 |
+| Tempest | Barrage tank. Six guided rockets per salvo, with the longest reach in the fleet. | 1,420 | 54 | 260 | 15 s | 35,384 / 10,468 / 2,830 |
+| Titan | Superheavy walking platform. Slow twin volleys and a crewed bridge. | 6,800 | 42 | 560 | 27 s | 52,768 / 15,868 / 4,216 |
+
+Right-click a production card to select every deployed unit of that type. For example, select the Mites and right-drag across a flank to screen the slower platforms. Select the Tempests and tell them to hold the high ground. With no selection, right-click a relay badge to send autonomous reinforcements.
+
+Menders and Aegis carriers escort nearby valuable ground units on autonomous orders. Select one to see its operating radius. Both still work when parked. Overlapping defense fields never stack. The EMP label marks disabled machines and DEF marks an interception.
+
+## Field controls
+
+With an empty selection, a standing order applies to all units and future reinforcements. With a squad selected it applies just to that squad. Direct movement and targeting override the current units' standing orders. Press **1** to return them to autonomy. Units below 28% health withdraw to repair at the Citadel and resume their assignment at 95%.
+
+| Input | Effect |
+| --- | --- |
+| 1 · Secure | Spread across relays and reinforce contested sectors |
+| 2 · Guard | Defend owned relays and keep a reserve at home |
+| 3 · Strike | Make a coordinated push on the opposing Citadel |
+| 4 · Recall | Regroup and repair at home |
+| 5 · Hold | Stop and engage nearby targets |
+| B, right-click a build card | Cycle production tabs, select all deployed units of that type |
+| Left-click or drag, Shift to add | Select a unit or squad |
+| Ctrl+A, X or click empty terrain | Select all, or clear the selection |
+| Ctrl+6 through Ctrl+9, then 6–9 | Save or recall a group |
+| Right-click terrain or an enemy | Move or focus the selected force |
+| Right-drag | Preview and assign a front line, keeping lateral order |
+| Minimap left / right click | Move the camera / order movement |
+| WASD, Q/E, middle drag, wheel | Pan, rotate, orbit or tilt, zoom |
+| F | Follow the first selected unit. Press again or pan to release |
+| V | Hide or restore the HUD. On the deployment screen this centers the model. In battle you can move the camera without giving accidental orders. Escape restores the interface |
+| T | Toggle quarter speed in battle, including while the HUD is hidden |
+| Space, Tab | Jump home or zoom out to the map |
+| H, Escape | Field guide or pause menu with music, withdrawal and quit |
+
+## Rendering
+
+The S3O assets contain independent meshes for moving parts. The model generator sweeps curved shells around cross sections and builds inset panels, joints, vanes and tread shoes. It uses meshoptimizer's attribute-aware quadric simplification offline. It accounts for normals and texture coordinates, separates paint regions, reconstructs faceted normals and locks selected supports and silhouette points. Very small details still disappear at a distance.
+
+During play, the renderer uses each unit's projected diameter and the camera field of view. On approach it upgrades at about 48 and 148 pixels. On retreat it downgrades at 127 and 40 pixels. This gap prevents rapid switching at the boundaries. All three meshes inherit the same joint transforms. Recoil casts shadows with the medium geometry. Native shading with medium meshes is the compatibility fallback.
+
+### Reading the battlefield
+
+As hulls shrink on screen, the armor shader lifts the brightness of upward-facing plates and emphasizes blue or orange paint. The shader keeps exposed steel, tires and deeply recessed parts distinct. A second pass compares depth immediately before and after drawing the hulls. It adds a thin edge on the visible silhouette that fades at close range. The effect works with the HUD hidden. The deployment camera and combat camera share the same materials and level-of-detail thresholds.
+
+### Light and motion
+
+The armor shader combines metallic and roughness maps, a GGX specular response, matte paint, sharp-edged paint patches, fine surface relief, an analytic sky, smoked optical glass and small warning lamps. Wear stays attached to the moving pieces, with dust concentrated near ground level. Each visible hull takes up to four local lights, selected by their estimated contribution. Projectiles, impacts, tower cores and running lights also illuminate terrain. A separate pass reconstructs the terrain position from depth to draw light falloff and pressure fronts. Relay lighting changes with ownership.
+
+The scene pass extracts bright sources at half resolution before generating a mip chain. It combines narrow highlights, wider halos and horizontal streaks with depth-based ambient occlusion, edge smoothing, haze and deployment depth of field. The interface is drawn afterwards. The material and terrain passes use ordinary Recoil Lua rendering hooks. The engine needs no patches.
+
+Strider and Titan use two-link inverse kinematics with opposite knee bends. Their stance follows travel distance and their bodies settle as a foot lands. Walkers kick up dust as individual feet touch down. Tracked units and wheeled carriers leave paired ground marks. Wisp's exhaust follows the animated fans. Badly damaged units vent smoke and throw sparks. Hits, launches, projectile wakes and multi-stage ruptures use original sprites, including 16-frame smoke and fire animations. Rocket smoke drifts with the wind. Destruction displaces the background for a moment. Debris bounces, cools and leaves a charred patch. The renderer retains up to 40 wreck sites for 25 seconds each, and up to 64 projectile trails.
+
+For a close-up, select a unit and press **F**, then **V**. Orbit with the middle mouse button and press **T** to see an individual volley. Both armies continue to fight.
+
+## Development
+
+All playable assets are included. The source repository also contains the generators and tests. Work from its root with Python 3.12, a C++ compiler, FFmpeg and Blender 4.3 for full regeneration. Each asset family can be rebuilt independently. Render the portraits after rebuilding models.
+
+```sh
+CC=gcc CXX=g++ python3 -m pip install numpy 'Pillow>=11.3' scipy meshoptimizer==0.2.30a0
+python3 tools/models.py
+blender -b -t 2 --factory-startup -P tools/portraits.py
+blender -b -t 2 --factory-startup -P tools/lineup.py -- /tmp/Scale.png
+python3 tools/caldera.py
+python3 tools/audio.py
+python3 tools/particles.py
+python3 tools/drive.py
+```
+
+- `python3 tests/geometry.py` uses NumPy to inspect all 17 articulated models. It checks per-piece bounds, paint boundaries, normals, indices, parent joints and triangle budgets.
+- `lua5.1 tests/industry.lua` exercises the synced economy and order handler with a stationary test world. It checks site ownership, construction damage, income, shortages, rally orders, refunds, blocked exits, fleet capacity and restart.
+- `lua5.1 tests/gait.lua` checks biped foot height, planted foot angles, stance speed and settling at rest on level ground.
+- `./tests/skirmish.sh` runs an accelerated Linux match in the actual headless engine with both armies automated. Close other copies first. It requires deployment, all three structures and both Citadel and factory output on each side, capture, combat and a winner within 30 simulated minutes. The standard Armada test checks combat activity for all twelve classes. A short match can end before a fragile unit deals damage, which fails the coverage check even when a side wins. Run `./tests/skirmish.sh patrol` and `./tests/skirmish.sh legion` for the other openings. The test tolerates Recoil's known headless groundFX atlas diagnostic. The graphical run is a separate check.
+- `./tests/graphics.sh` runs the graphical Linux build in a private Xvfb display. Install Xvfb and xdotool and close any other game in this checkout first. At the default resolution it also builds and selects a factory. It checks the renderer, Unit Scale view, contour pass, three mesh tiers, launch and impact lighting, destruction, speed changes and clean exit. ImageMagick's `import` lets it save screenshots alongside the log under `.runtime/graphics.*`. Run `CALDERA_ROSTER=1 ./tests/graphics.sh` to also capture all twelve live machines from the deployment menu.
+- `./tools/package.sh` creates and verifies `.runtime/CalderaCommand.zip` with Info-ZIP. It excludes engine binaries, caches, development tools and tests.
+- `games/CalderaCommand.sdd/LuaRules/Gadgets/strategy.lua` owns the simulation. `config.lua` and `units/fleet.lua` under the game directory contain costs, objectives and unit properties. `LuaUI/main.lua` owns the camera, overlays and input. `maps/Caldera.sdd` contains the SMF/SMT map.
+
+This release covers one local skirmish map, one shared roster and an AI opponent. It has no network lobby, multiplayer mode, campaign or save system. Graphics tests used software OpenGL on Linux. Hardware performance and audio playback on physical speakers remain unverified.
+
+## Credits and visual research
+
+The models, textures, map, portraits, synthesized soundtrack and effects were created for Caldera Command. The launchers obtain Recoil separately under its [upstream terms](https://github.com/beyond-all-reason/RecoilEngine). Rajdhani by Indian Type Foundry is bundled under the [SIL Open Font License](games/CalderaCommand.sdd/ui/OFL.txt). [meshoptimizer](https://github.com/zeux/meshoptimizer) is a build dependency.
+
+The field visibility and silhouette pass used [Mechabellum deployment screenshots](https://github.com/LC1332/mechabellum-simulator/blob/main/data/screenshots/pic4.jpg) and [recorded play](https://github.com/niinja2/mechabellum-vision/blob/main/demo/glavni_demo.mp4) for unit spacing, team contrast and shapes at playing distance. Check design changes in Recoil at both deployment and combat zoom. UI portraits use separate studio lighting.
+
+Earlier reference studies covered silhouettes and readable unit roles in [Mechabellum gameplay](https://github.com/niinja2/mechabellum-vision/blob/main/demo/glavni_demo.mp4), [Ashes of the Singularity II screenshots](https://github.com/Fenghuang-huoyan/ashes-of-the-singularity-ii-guide/tree/main/public/images/official/steam), [Beyond All Reason](https://github.com/beyond-all-reason/Beyond-All-Reason) and [Zero-K](https://github.com/ZeroK-RTS/Zero-K), plus Blender comparisons of Quaternius's CC0 [Animated Mech Pack](https://quaternius.com/packs/animatedmech.html) and [Ultimate Space Kit](https://quaternius.com/packs/ultimatespacekit.html). Additional studies included [Mechabellum combat timing](https://github.com/mathiasKorte/ebm/blob/master/show.gif), [Zero-K class definitions](https://github.com/ZeroK-RTS/Zero-K/tree/master/units), [Armored Core VI assembly art](https://github.com/ErickLGonzalez/ArmoredCore6Garage/tree/main/garage-ui-assets), [MechAssault hangar views](https://github.com/CaiusCodes/MechAssault-Xbox-PC-Recomp/tree/main/docs/screenshots) and [MechCommander 2 reference images](https://github.com/ThranduilsRing/mc2-vulkan-remastered). No models, screenshots, footage, textures or sounds from those references are included in the game.

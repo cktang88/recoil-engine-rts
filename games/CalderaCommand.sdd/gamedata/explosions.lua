@@ -1,0 +1,200 @@
+-- All lifetimes are Recoil frames (30/s), sizes are radii in world units.
+-- Particle billboards use premultiplied blending. Bright low-alpha stops add
+-- light while the high-alpha parts of the smoke ramp obscure what's behind.
+local fx = {}
+local clear = "0 0 0 0"
+local white = "1 .99 .91 .06"
+local fire = "1 .86 .36 .09   1 .46 .07 .18   .9 .18 .032 .24   .28 .05 .012 .2   0 0 0 0"
+local smoke = ".12 .07 .04 .12   .26 .21 .18 .61   .20 .19 .18 .63   .12 .13 .14 .35   .061 .067 .073 .14   0 0 0 0"
+local dust = ".19 .14 .08 .12   .28 .23 .18 .37   .15 .14 .13 .21   0 0 0 0"
+local fragments = ".94 .43 .12 .42   .32 .16 .09 .94   .12 .105 .09 .98   .08 .079 .075 .89   0 0 0 0"
+local colors = {
+  wisp = {1,.79,.35},
+  strider = {1,.62,.16},
+  bastion = {1, .36, .045},
+  lance = {1, .73, .21},
+  citadel = {1,.44,.12},
+  rupture = {1, .32, .06},
+  mite = {1,.89,.52}, kiln = {1,.19,.04}, needle = {.65,.86,1},
+  arc = {.43,.67,1}, tempest = {1,.56,.13}, titan = {1,.52,.14},
+}
+local function stop(rgb,scale,alpha)
+  return string.format("%.3f %.3f %.3f %.3f",rgb[1]*scale,rgb[2]*scale,rgb[3]*scale,alpha)
+end
+local function ion(rgb)
+  return table.concat({white,stop(rgb,1,.11),stop(rgb,.44,.05),clear},"  ")
+end
+local function emitter(class,properties,count)
+  return {class=class, count=count or 1, ground=true, air=true, water=true, properties=properties}
+end
+local function particles(texture,ramp,num,size,life,opts)
+  opts=opts or {}
+  local p={
+    texture="ion"..texture, colormap=ramp, numparticles=num,
+    particlesize=size, particlesizespread=0, sizegrowth=0, sizemod=1,
+    particlelife=life, particlelifespread=0, airdrag=.95,
+    particlespeed=.05, particlespeedspread=.08, gravity="0, 0, 0",
+    emitvector="0, 1, 0", emitrot=0, emitrotspread=80,
+  }
+  for k,v in pairs(opts) do p[k]=v end
+  if texture=="vortex" or texture=="fireball" then
+    -- Finish a single 4x4 flipbook over the longest particle's lifetime.
+    p.animparams="4, 4, "..(life+p.particlelifespread+1)
+    p.rotparams=p.rotparams or "-65 r130, 0, r360"
+  end
+  return emitter("CSimpleParticleSystem",p)
+end
+local function flash(rgb,size,life)
+  return particles("nova",ion(rgb),1,size,life,{sizemod=.94,rotparams="0, 0, -12 r24"})
+end
+local function sparks(rgb,num,size,life,speed)
+  return particles("streak",ion(rgb),num,size,life,{
+    directional=1, particlesizespread=size*.65, sizemod=.96,
+    particlelifespread=life*.65, particlespeed=speed, particlespeedspread=speed*1.35,
+    emitrot=16, emitrotspread=85, gravity="0, -.16, 0", airdrag=.94,
+  })
+end
+local function cloud(num,size,life,speed)
+  return particles("vortex",smoke,num,size,life,{
+    particlesizespread=size*.6, particlelifespread=life*.3,
+    particlespeed=speed, particlespeedspread=speed*.78, sizegrowth=size*.017,
+    gravity=".018, .059, .009", airdrag=.89, emitrotspread=68,
+  })
+end
+local function pressure(rgb,reach,life)
+  -- This pass has conventional additive blending with source alpha.
+  return emitter("CSimpleGroundFlash",{
+    texture="ionpressure", size=reach*.21, sizegrowth=reach/life, ttl=life,
+    colormap=table.concat({"1 .96 .8 .95",stop(rgb,1,.83),stop(rgb,.79,.28),clear},"  "),
+    rotparams="0, 0, r360",
+  })
+end
+local function delayed(id,count,delay,pos)
+  return emitter("CExpGenSpawner",{explosiongenerator="custom:"..id,delay=delay,pos=pos},count)
+end
+
+-- Short contact sparks keep the rapid pulses and multi-frame beams legible.
+fx.hit_wisp={
+  arc=flash(colors.wisp,12,3), spray=sparks(colors.wisp,3,4,6,2.4),
+  hiss=particles("vortex",".2 .14 .07 .14   .084 .094 .099 .31   0 0 0 0",1,7,15,
+    {sizegrowth=.45,particlespeed=.65}),
+}
+fx.hit_strider={
+  arc=flash(colors.strider,16,3), spray=sparks(colors.strider,4,5,8,2.7), debris=cloud(1,4,14,1.2),
+}
+fx.hit_citadel={
+  arc=flash(colors.citadel,34,6), spray=sparks(colors.citadel,4,7,9,3),
+  ions=particles("aura",ion(colors.citadel),3,3.5,12,{
+    particlespeed=1.3, particlespeedspread=1.7, particlelifespread=4,
+    gravity="0, .091, 0", sizemod=.94,
+  }),
+}
+
+-- A fast flash and expanding front give way to slower fragments, embers
+-- and buoyant smoke. Each additional burst has a new origin and spin.
+local function blast(rgb,radius)
+  local power=radius/65
+  return {
+    flash=flash(rgb,.93*radius,5),
+    front=pressure(rgb,radius,15),
+    plasma=particles("fireball",fire,4,15*power,12,{
+      particlesizespread=12*power, particlelifespread=6, sizegrowth=.92*power,
+      particlespeed=1.65*power, particlespeedspread=2.3*power, airdrag=.89,
+    }),
+    shards=particles("shard",fragments,7,3.3*power,18,{
+      particlesizespread=3.1*power, particlelifespread=11,
+      particlespeed=2.5*power, particlespeedspread=2.7*power, airdrag=.974,
+      gravity="0, -.27, 0", rotparams="590 r360, -160, r360", emitrot=19, emitrotspread=50,
+    }),
+    jets=sparks(rgb,math.floor(16*power),9.5*power,12,3.3*power),
+    embers=particles("aura",fire,math.floor(13*power),2.4*power,19,{
+      particlesizespread=1.4, particlelifespread=17, particlespeed=2.6*power,
+      particlespeedspread=3.6*power, gravity="0, -.14, 0", airdrag=.94, emitrot=23,
+    }),
+    dust=particles("vortex",dust,5,10*power,22,{
+      particlelifespread=8, particlespeed=5*power, particlespeedspread=1.1*power,
+      emitrot=76, emitrotspread=14, sizegrowth=.76*power, airdrag=.87,
+    }),
+    smoke=cloud(4,13*power,39,1.94*power),
+  }
+end
+fx.hit_bastion=blast(colors.bastion,49)
+fx.hit_lance=blast(colors.lance,74)
+fx.hit_lance.rebound=delayed("aftershock",1,4,"0, 6, 0")
+fx.aftershock={
+  flare=flash(colors.rupture,42,8),
+  jets=sparks(colors.lance,7,7,11,2.8),
+  sparks=particles("fireball",fire,3,16,15,{
+    particlespeed=1.6, particlespeedspread=1.9, particlelifespread=7,
+    sizegrowth=.8, airdrag=.88, emitrotspread=73,
+  }),
+  soot=cloud(2,12,43,1.52),
+}
+fx.breakup=blast(colors.rupture,37)
+fx.catastrophe=blast(colors.rupture,122)
+fx.catastrophe.secondary=delayed("rupture",2,"2 i4","-26 r52, -21 r32, -26 r52")
+fx.catastrophe.column=cloud(6,32,80,2.7)
+fx.rupture=blast(colors.rupture,70)
+fx.rupture.chain=delayed("aftershock",2,"3 i4","-15 r30, 2 r13, -15 r30")
+fx.rupture.column=cloud(3,22,66,2.8)
+-- The tower's core collapses a second time after the main hull ruptures.
+fx.meltdown={
+  wave=pressure(colors.citadel,218,23),
+  arc=flash(colors.citadel,165,17),
+  spray=sparks(colors.citadel,36,19,22,5.5),
+  chain=delayed("aftershock",7,"1 i3","-48 r96, -80 r70, -48 r96"),
+  core=delayed("rupture",1,13,"0, -24, 0"),
+}
+
+local function muzzle(rgb,radius,ttl)
+  return {
+    glint=flash(rgb,radius,ttl+2),
+    jet=emitter("CBitmapMuzzleFlame",{
+      dir="dir", sidetexture="ionjet", fronttexture="ionnova", frontoffset=.12,
+      size=radius*.45, length=radius*.88, sizegrowth=-.76, ttl=ttl, colormap=ion(rgb),
+    }),
+  }
+end
+-- Heavy mounts disturb a low annulus of ground dust as the suspension loads.
+fx.backblast={
+  dust=particles("vortex",dust,11,7,23,{
+    pos="0, 3, 0",emitrot=85,emitrotspread=6,particlespeed=3.8,particlespeedspread=2.7,
+    sizegrowth=.56,particlelifespread=13,particlesizespread=8,gravity="0, .016, 0",airdrag=.89,
+  }),
+}
+fx.muzzle_wisp=muzzle(colors.wisp,8,2)
+fx.muzzle_strider=muzzle(colors.strider,13,2)
+fx.muzzle_strider.gas=cloud(1,3,9,.83)
+fx.muzzle_bastion=muzzle(colors.bastion,26,5)
+fx.muzzle_bastion.vapor=cloud(1,5,16,.75)
+fx.muzzle_lance=muzzle(colors.lance,40,6)
+fx.muzzle_lance.vapor=cloud(3,7,22,1.35)
+fx.muzzle_citadel=muzzle(colors.citadel,19,3)
+-- Trail generators run once per projectile per frame.
+fx.trail_bastion={wake=particles("aura","1 .42 .05 .08   .51 .07 .02 .04   0 0 0 0",1,14,5,{sizemod=.8})}
+fx.trail_lance={
+  wake=particles("aura",".76 .4 .07 .05   .34 .08 .02 .07   0 0 0 0",1,12,7,{sizemod=.87}),
+  haze=particles("vortex",".31 .21 .11 .12   .12 .11 .1 .24   .048 .055 .06 .10   0 0 0 0",1,6,14,{
+    particlesizespread=2, sizegrowth=.44, particlelifespread=4, gravity="0, .036, 0",
+  }),
+}
+fx.muzzle_mite=muzzle(colors.mite,7,2)
+fx.hit_mite={flare=flash(colors.mite,12,4),chips=sparks(colors.mite,3,3,5,1.6)}
+fx.muzzle_kiln=muzzle(colors.kiln,21,4)
+fx.hit_kiln={glow=flash(colors.kiln,35,7),jet=sparks(colors.kiln,7,6,8,2),
+  heat=particles("fireball",fire,3,10,11,{sizegrowth=.64,particlespeed=1.5})}
+fx.muzzle_needle=muzzle(colors.needle,26,6)
+fx.hit_needle={flare=flash(colors.needle,33,5),spray=sparks(colors.needle,8,6,10,4.3)}
+fx.muzzle_arc=muzzle(colors.arc,24,5)
+fx.hit_arc={shock=pressure(colors.arc,105,13),core=flash(colors.arc,55,9),
+  static=sparks(colors.arc,28,11,17,4.2),
+  pulse=particles("aura",ion(colors.arc),7,12,17,{sizemod=.94,particlespeed=2.1,particlespeedspread=1.4})}
+fx.muzzle_tempest=muzzle(colors.tempest,23,4)
+fx.muzzle_tempest.steam=cloud(2,7,19,1.6)
+fx.trail_tempest={wake=particles("aura",ion(colors.tempest),1,4,3,{sizemod=.74})}
+fx.hit_tempest=blast(colors.tempest,37)
+fx.muzzle_titan=muzzle(colors.titan,38,4)
+fx.muzzle_titan.gas=cloud(5,8,25,1.91)
+fx.hit_titan=blast(colors.titan,62)
+fx.trail_titan={ribbon=particles("aura",ion(colors.titan),1,9,4,{sizemod=.74})}
+return fx

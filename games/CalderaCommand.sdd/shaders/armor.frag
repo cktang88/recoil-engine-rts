@@ -1,0 +1,139 @@
+#version 150 compatibility
+uniform sampler2D hull;
+uniform sampler2D finish;
+uniform sampler2D field;
+uniform vec4 finishParams; // local ground, paint offset.xy, projected diameter / height
+uniform vec3 livery;
+uniform vec3 cameraPos;
+uniform float seconds;
+uniform int lampCount;
+uniform vec4 lightPos[4]; // world xyz and reciprocal range
+uniform vec3 flux[4];
+in vec3 eye;
+in vec3 N;
+in vec2 uv;
+in vec3 localPos;
+
+float sq(float x){return x*x;}
+vec3 fresnel(vec3 f0, float c){return f0+(1.-f0)*pow(1.-clamp(c,0.,1.),5.);}
+vec3 film(vec3 x){
+    return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);
+}
+
+// Broad bands of dusk sky, warm sun and a cold highlight on rolled edges.
+// Rough surfaces pick up wider, dimmer reflections.
+vec3 environment(vec3 r,float a){
+    float horizon=exp2(-abs(r.y+.025)*(9.-6.*a));
+    vec3 sky=mix(vec3(.81,.93,1.06),vec3(.18,.245,.36),max(r.y,0.));
+    vec3 ground=vec3(.17,.105,.08)*(1.1+r.y);
+    vec3 skyLight=vec3(1.17,1.38,1.64)*pow(max(0.,dot(r,normalize(vec3(.62,.27,-.71)))),45.-35.*a);
+    float sunset=pow(max(dot(r,normalize(vec3(-.9,.15,-.35))),0.),8.);
+    return mix(ground,sky,smoothstep(-.065-.27*a,.07+.24*a,r.y))+
+        vec3(1.,.52,.22)*sunset*3.*horizon+skyLight*(1.-a)+vec3(.3,.4,.6)*horizon;
+}
+
+// GGX distribution, height-correlated Smith visibility and a thin
+// dielectric coat on the painted metal.
+vec3 brdf(vec3 n,vec3 v,vec3 l,vec3 f0,vec3 diffuse,float rough,float coat) {
+    vec3 h=normalize(v+l);
+    float nl=max(dot(n,l),0.),nv=max(dot(n,v),.001);
+    float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
+    float a2=sq(sq(rough));
+    float D=a2/(3.14159*sq(nh*nh*(a2-1.)+1.));
+    float G=.5/max(.001,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
+    vec3 F=fresnel(f0,vh);
+    vec3 under=(1.-F)*diffuse/3.14159+D*G*F;
+    float filmF=coat*(.039+.961*pow(1.-vh,5.));
+    float filmD=.004/(3.14159*sq(1.-.996*nh*nh));
+    return nl*(under*(1.-filmF)+filmD*filmF*.38);
+}
+
+void main(){
+    vec4 paint=texture(hull,uv);
+    vec3 m=texture(finish,uv).rgb;
+    vec3 base=mix(paint.rgb,livery,min(1.,paint.a*1.13));
+    float dist=length(eye);
+    float closeup=1.-smoothstep(110.,530.,dist);
+    // Piece-space coordinates keep the paint attached while a joint turns.
+    // A second projection breaks up streaks along the first projection axis.
+    vec2 coord=localPos.xz+localPos.y*vec2(.41,-.86);
+    vec2 detail=localPos.xy+localPos.z*vec2(-.72,.56);
+    vec3 masks=texture(field,coord/54.+finishParams.yz).rgb;
+    vec3 fine=texture(field,detail/17.+finishParams.zy).rgb;
+    float enamel=(1.-smoothstep(.56,.82,m.g))*(1.-step(.1,m.r))*smoothstep(.17,.35,paint.g);
+    float exposed=1.-smoothstep(.08,.32,m.r);
+    float grit=(fine.b-.5)*closeup;
+    float stain=(masks.g-.5)*.64+(fine.g-.5)*.36;
+    float patch=masks.r*enamel*(1.-smoothstep(220.,790.,dist));
+    base*=mix(vec3(1.),vec3(.74,.78,.76),patch);
+    base*=1.+(stain*.27+grit*.15)*exposed*closeup;
+    float height=cameraPos.y-eye.y-finishParams.x;
+    float dust=1.-smoothstep(1.,11.,height+stain*12.+grit*4.);
+    dust*=exposed*closeup*(.46+.3*stain);
+    base=mix(base,vec3(.36,.302,.244),dust);
+    float rough=clamp(m.b+.014+grit*.28+stain*.11*closeup+dust*.37,.2,.96);
+    float metal=m.g*(1.-dust);
+    float coat=.21*max(paint.a,1.-metal)*smoothstep(.17,.51,max(base.r,base.b))*(1.-dust);
+    vec3 albedo=pow(max(base,vec3(.001)),vec3(2.2));
+    vec3 n=normalize(N),v=normalize(eye);
+    // Screen-space surface gradient of a piece-local height field. The
+    // texture stays attached to each moving part. Fade before it aliases.
+    vec3 dpdx=dFdx(-eye),dpdy=dFdy(-eye);
+    vec3 rx=cross(dpdy,n),ry=cross(n,dpdx);
+    float det=dot(dpdx,rx);
+    float relief=.016*grit+.013*m.g+.027*stain;
+    vec3 slope=(dFdx(relief)*rx+dFdy(relief)*ry)*sign(det)/max(1.e-7,abs(det));
+    n=normalize(n-closeup*slope/max(1.,length(slope)*12.));
+    float nv=clamp(dot(n,v),0.,1.);
+    vec3 f0=mix(vec3(.04),albedo,metal);
+    vec3 diff=albedo*(1.-metal);
+    vec3 sun=normalize(vec3(-.78,.52,-.34));
+    vec3 color=brdf(n,v,sun,f0,diff,rough,coat)*vec3(4.3,3.55,2.71);
+    vec3 ambient=mix(vec3(.105,.087,.082),vec3(.425,.462,.54),n.y*.5+.5);
+    color+=ambient*diff;
+    vec3 R=reflect(-v,n);
+    color+=environment(R,rough)*fresnel(f0,nv)*(1.-.78*rough);
+    vec3 rim=normalize(vec3(.44,.28,.85));
+    color+=brdf(n,v,rim,f0,diff,rough,coat)*vec3(1.2,1.57,1.94);
+    color+=pow(1.-nv,3.)*vec3(.059,.082,.108)*max(.25,n.y+.55);
+    // World-space point lights are selected for each rigid unit, so all its
+    // joints respond consistently to power cores, volleys and hot debris.
+    for (int i=0;i<lampCount;i++) {
+        vec3 delta=lightPos[i].xyz-cameraPos+eye;
+        float d2=dot(delta,delta);
+        float q=d2*sq(lightPos[i].w);
+        float falloff=sq(clamp(1.-q,0.,1.))/(.06+q);
+        vec3 dir=delta*inversesqrt(max(.01,d2));
+        color+=flux[i]*falloff*(brdf(n,v,dir,f0,diff,max(rough,.29),coat)+diff*.033);
+    }
+    color=pow(film(max(color,vec3(0.))*.81),vec3(.45455));
+    // Recessed optical glass keeps its reflection. The brightest point
+    // sources are warm work lamps and the small amber warning indicators.
+    float marker=step(paint.g*2.,paint.r);
+    float lamp=smoothstep(.70,.82,m.r);
+    float pulse=smoothstep(.83,.97,sin(seconds*5.1+localPos.z*.09));
+    vec3 energy=mix(vec3(.035,.36,.48),vec3(1.,.215,.025)*(.78+.22*pulse),marker);
+    energy=mix(energy,vec3(1.,.96,.81),lamp);
+    color+=energy*smoothstep(.08,.56,m.r)*.66;
+    color=mix(color,vec3(.95,.91,.77),lamp*.6);
+    // Preserve value separation as the armor shrinks to a few dozen pixels.
+    // Team stripes stay vivid in shade, while rubber and gaps stay dark.
+    float fieldView=1.-smoothstep(.095,.40,finishParams.w);
+    float tiny=1.-smoothstep(.027,.106,finishParams.w);
+    float deck=smoothstep(-.22,.80,n.y);
+    float panel=smoothstep(.064,.31,paint.g);
+    float identification=smoothstep(.03,.53,paint.a);
+    vec3 pigment=min(vec3(.95),livery*vec3(1.16,1.31,1.28)+vec3(.05,.053,.049));
+    vec3 bright=color*(1.15+.105*deck)+(.063+.083*deck)*panel;
+    bright+=vec3(.11,.128,.147)*pow(1.-nv,2.)*panel;
+    bright=mix(bright,max(bright,pigment),identification*.65);
+    bright=mix(bright,pigment,(.14+.21*tiny)*panel*(.54+.46*deck)+.4*identification);
+    bright+=tiny*panel*(.063+.036*deck);
+    // Keep the brightest channel of pigmented metal below the bloom knee.
+    // Preserve highlights already present from impacts and the environment.
+    vec3 limit=max(vec3(.775),color);
+    bright=min(bright,limit)+.12*max(bright-limit,vec3(0.));
+    color=mix(color,bright,fieldView*(1.-smoothstep(.19,.72,m.r)));
+    color=mix(color,vec3(.4,.425,.465),smoothstep(1100.,6100.,dist)*.11);
+    gl_FragColor=vec4(color,1.);
+}

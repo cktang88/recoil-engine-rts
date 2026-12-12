@@ -1,0 +1,744 @@
+-- All decisions affecting the battle run on the simulation clock. The HUD is
+-- only a client of this gadget, including when an army is on autopilot.
+function gadget:GetInfo()
+    return {name="Caldera command", desc="Skirmish simulation", layer=10, enabled=true}
+end
+if not gadgetHandler:IsSyncedCode() then return false end
+
+local cfg = VFS.Include("config.lua")
+local testOption = Spring.GetModOptions().autotest
+local test = testOption == true or tostring(testOption) == "1"
+local publish = Spring.SetGameRulesParam
+local order = Spring.GiveOrderToUnit
+local plans = cfg.plans
+local support = {mender=true,aegis=true}
+local reserves = {arc=true,aegis=true,tempest=true,titan=true}
+local doctrine = {capture=1, defend=2, assault=3, retreat=4, stop=5}
+local number = {}
+for i,name in ipairs(cfg.units) do number[name] = i end
+local teams, nodes, soldiers, startFrame, seconds, winner, difficulty
+local function log(...)
+    if test then Spring.Echo("[Caldera Command]", ...) end
+end
+
+local function distance(x,z,p)
+    return math.sqrt((x-p[1])^2 + (z-p[2])^2)
+end
+
+local function create(name,x,z,team)
+    local id = Spring.CreateUnit(name,x,Spring.GetGroundHeight(x,z),z,
+                                 team == 0 and "east" or "west",team)
+    assert(id, "Unable to deploy " .. name)
+    return id
+end
+
+local function setOrder(u,mode,manual)
+    u.rally=nil
+    u.mode, u.manual, u.destination, u.repair = mode, manual, nil, false
+    Spring.SetUnitRulesParam(u.id,"order",mode)
+    Spring.SetUnitRulesParam(u.id,"repairing",0)
+end
+
+local function recruit(t,name,x,z)
+    local id = create(name,x,z,t.team)
+    local u = {id=id, team=t.team, name=name, slot=t.serial}
+    t.serial = t.serial + 1
+    t.army[#t.army+1], soldiers[id] = u, u
+    setOrder(u,t.mode)
+    -- Fire at will while travelling, without abandoning formation to chase.
+    order(id,CMD.MOVE_STATE,{0},0)
+    order(id,CMD.FIRE_STATE,{2},0)
+    return u
+end
+
+local function queued(t)
+    local total=#t.queue
+    for _,site in pairs(t.sites) do total=total+#site.queue end
+    return total
+end
+
+local function reportLine(line,prefix)
+    publish(prefix.."plan",line.plan)
+    publish(prefix.."auto",line.auto and 1 or 0)
+    publish(prefix.."queue",#line.queue)
+    for i=1,8 do publish(prefix.."q"..i,number[line.queue[i]] or 0) end
+    local first=line.queue[1]
+    publish(prefix.."progress",first and line.work/cfg.roster[first].seconds or 0)
+    publish(prefix.."rx",line.rally and line.rally[1] or 0)
+    publish(prefix.."rz",line.rally and line.rally[2] or 0)
+end
+
+local function report()
+    publish("seconds",seconds)
+    for side=0,1 do
+        local t = teams[side]
+        publish("score"..side,t.score)
+        publish("cash"..side,t.cash)
+        publish("income"..side,t.income)
+        publish("count"..side,#t.army)
+        publish("queued"..side,queued(t))
+        publish("power"..side,t.power)
+        publish("demand"..side,t.demand)
+        publish("rate"..side,math.floor(100*t.rate+.5))
+        publish("kills"..side,t.kills)
+        publish("hq"..side,t.hq or -1)
+    end
+    local t = teams[0]
+    local mode = t.army[1] and t.army[1].mode or t.mode
+    for _,u in ipairs(t.army) do
+        if mode~=u.mode then mode=-1 break end
+    end
+    publish("doctrine",mode)
+    publish("priority",t.priority)
+    reportLine(t,"")
+    for i,pad in ipairs(cfg.pads) do
+        local site=t.sites[i] or teams[1].sites[i]
+        publish("pad"..i,site and site.id or -1)
+        if t.sites[i] and pad.kind=="factory" then reportLine(site,"line"..i.."_") end
+    end
+end
+
+local function reset()
+    startFrame, winner, seconds, difficulty = nil, -1, 0, 2
+    teams, nodes, soldiers = {}, {}, {}
+    for side=0,1 do
+        local base = cfg.bases[side]
+        local t = {team=side, mode=1, auto=true, serial=0, cash=420, income=7,
+                   sites={},power=cfg.basePower,demand=0,rate=1,nextBuild=2,
+                   score=0, kills=0, army={}, queue={}, work=0, cycle=2, priority=0, plan=1}
+        teams[side] = t
+        Spring.SetGlobalLos(side,true)
+        t.hq = create("citadel",base[1],base[2],side)
+        -- Both deployment choices use the same physical inspection pads.
+        for _,name in ipairs(cfg.units) do
+            local v=cfg.roster[name].view
+            recruit(t,name,side==0 and v[1] or Game.mapSizeX-v[1],v[2])
+        end
+    end
+    for i,p in ipairs(cfg.nodes) do
+        nodes[i] = {owner=-1, charge=0, pressure={[0]=0,[1]=0}}
+        publish("owner"..i,-1)
+        publish("capture"..i,0)
+        publish("contested"..i,0)
+    end
+    publish("started",0)
+    publish("difficulty",difficulty)
+    publish("winner",winner)
+    publish("reason",0)
+    report()
+end
+
+local function deploy(level,formation)
+    if formation=="legion" then
+        -- Add two screen lines plus rear echelons on both sides.
+        for side=0,1 do
+            local t=teams[side]
+            local function row(name,x,z,n,gap)
+                for i=0,n-1 do recruit(t,name,side==0 and x or Game.mapSizeX-x,z+i*(gap or 0)) end
+            end
+            row("mite",1140,1850,8,44)
+            row("wisp",1060,1860,4,96)
+            row("strider",810,1900,2,270)
+            row("kiln",885,1720,1)
+            row("needle",825,2360,1)
+            row("mender",770,1620,1)
+            row("bastion",905,2320,1)
+            row("arc",940,1840,1)
+            row("tempest",690,1850,1)
+        end
+    elseif formation=="patrol" then
+        for side=0,1 do
+            local t=teams[side]
+            for i=#t.army,1,-1 do
+                local u=t.army[i]
+                if reserves[u.name] then
+                    soldiers[u.id]=nil
+                    table.remove(t.army,i)
+                    Spring.DestroyUnit(u.id,false,true)
+                end
+            end
+            local sign=1-2*side
+            recruit(t,"strider",cfg.bases[side][1]+sign*250,2108)
+            recruit(t,"wisp",cfg.bases[side][1]+sign*350,2260)
+        end
+    end
+    difficulty = level
+    teams[1].plan=({2,1,3})[level]
+    startFrame = Spring.GetGameFrame()
+    publish("difficulty",difficulty)
+    publish("started",1)
+    log("Deployed armies",#teams[0].army,#teams[1].army,"difficulty",level)
+end
+
+function gadget:GameStart()
+    for _,p in ipairs(cfg.nodes) do
+        local id = create("relay",p[1],p[2],Spring.GetGaiaTeamID())
+        Spring.SetUnitNeutral(id,true)
+        Spring.SetUnitAlwaysVisible(id,true)
+        Spring.SetUnitBlocking(id,false,false,false)
+    end
+    reset()
+    if test then deploy(2,Spring.GetModOptions().formation) end
+end
+
+local function finish(side,reason)
+    winner = side
+    publish("winner",side)
+    publish("reason",reason)
+    report()
+    log("Winner",side,"reason",reason,"time",seconds,"score",teams[0].score,teams[1].score,
+        "kills",teams[0].kills,teams[1].kills)
+    if test then Spring.GameOver({side}) return end
+    for s=0,1 do
+        for _,id in ipairs(Spring.GetTeamUnits(s)) do
+            order(id,CMD.STOP,{},0)
+            order(id,CMD.FIRE_STATE,{0},0)
+        end
+    end
+end
+
+local seen={}
+local function effect(kind)
+    if test and not seen[kind] then
+        seen[kind]=true
+        log("Active",kind)
+    end
+end
+
+function gadget:UnitPreDamaged(id,def,team,damage,paralyzer,weapon,projectile,attacker,attackerDef)
+    if not startFrame or winner ~= -1 or team == Spring.GetGaiaTeamID() then return 0,0 end
+    if damage<=0 then return damage,1 end
+    if test and attackerDef then effect(UnitDefs[attackerDef].name) end
+    if soldiers[id] then
+        local x,_,z=Spring.GetUnitPosition(id)
+        for _,guard in ipairs(Spring.GetUnitsInCylinder(x,z,cfg.shieldRadius,team)) do
+            local u=soldiers[guard]
+            if guard~=id and u and u.name=="aegis" and not Spring.GetUnitIsStunned(guard) then
+                Spring.SetUnitRulesParam(guard,"shieldFlash",Spring.GetGameFrame(),{public=true})
+                effect("aegis")
+                return damage*.65,1
+            end
+        end
+    end
+    return damage,1
+end
+
+function gadget:UnitDestroyed(id,def,team)
+    if not startFrame or winner ~= -1 or not teams[team] then return end
+    local t = teams[team]
+    if id == t.hq then t.hq = nil end
+    if not soldiers[id] then
+        for i,site in pairs(t.sites) do
+            if site.id==id then
+                for _,name in ipairs(site.queue) do t.cash=t.cash+cfg.cost[name] end
+                t.sites[i]=nil
+                break
+            end
+        end
+        return
+    end
+    for i,u in ipairs(t.army) do
+        if u.id == id then table.remove(t.army,i) break end
+    end
+    teams[1-team].kills = teams[1-team].kills+1
+    soldiers[id] = nil
+end
+
+-- Capture is reversible. Breaking the opponent's link first neutralizes it.
+-- Reinforcing helps up to three units, but a contested relay is locked.
+local function relays()
+    local held = {[0]=0,[1]=0}
+    for i,p in ipairs(cfg.nodes) do
+        local n = nodes[i]
+        local counts = {[0]=0,[1]=0}
+        n.pressure = {[0]=0,[1]=0}
+        for _,id in ipairs(Spring.GetUnitsInCylinder(p[1],p[2],cfg.radius+240)) do
+            local u = soldiers[id]
+            if u then
+                n.pressure[u.team] = n.pressure[u.team]+1
+                local x,_,z = Spring.GetUnitPosition(id)
+                if u.name~="arc" and not Spring.GetUnitIsStunned(id) and distance(x,z,p)<=cfg.radius then
+                    counts[u.team]=counts[u.team]+1
+                end
+            end
+        end
+        local contested = counts[0]>0 and counts[1]>0
+        local old = n.owner
+        if not contested then
+            local delta = math.max(-3,math.min(3,counts[0]-counts[1]))
+            n.charge = math.min(100,math.max(-100,n.charge + 10*delta))
+            if n.charge == 100 then n.owner = 0
+            elseif n.charge == -100 then n.owner = 1
+            elseif (old==0 and n.charge<=0) or (old==1 and n.charge>=0) then n.owner = -1 end
+        end
+        if n.owner ~= old then log("Relay",i,"owner",n.owner,"time",seconds) end
+        if n.owner >= 0 then held[n.owner] = held[n.owner]+1 end
+        publish("owner"..i,n.owner)
+        publish("capture"..i,n.charge)
+        publish("contested"..i,contested and 1 or 0)
+    end
+    return held
+end
+
+local function build(t,i)
+    local pad=cfg.pads[i]
+    if not pad or teams[0].sites[i] or teams[1].sites[i] then return false end
+    if pad.team~=t.team and not (pad.node and nodes[pad.node].owner==t.team) then return false end
+    local spec=cfg.industry[pad.kind]
+    if t.cash<spec.cost then return false end
+    for _,id in ipairs(Spring.GetUnitsInCylinder(pad.x,pad.z,spec.radius+60)) do
+        local u=soldiers[id]
+        if u and u.name~="arc" then
+            local x,_,z=Spring.GetUnitPosition(id)
+            local r=spec.radius+cfg.roster[u.name].radius
+            if (x-pad.x)^2+(z-pad.z)^2<r*r then return false end
+        end
+    end
+    local id=create(pad.kind,pad.x,pad.z,t.team)
+    t.cash=t.cash-spec.cost
+    t.sites[i]={id=id,index=i,kind=pad.kind,build=0,work=0,queue={},plan=t.plan,auto=true,cycle=2}
+    Spring.SetUnitHealth(id,spec.hp*.2)
+    Spring.SetUnitRulesParam(id,"built",0,{public=true})
+    log("Started",pad.kind,"team",t.team,"site",i)
+    return true
+end
+
+-- Both generation and consumption start when construction finishes. A shortfall
+-- divides available energy proportionally. The Citadel always has local power.
+local function grid(t)
+    local power,demand,yield=cfg.basePower,0,0
+    for i,pad in ipairs(cfg.pads) do
+        local site=t.sites[i]
+        if site then
+            local spec=cfg.industry[site.kind]
+            if site.build<spec.seconds then
+                site.build=site.build+.5
+                local hp=Spring.GetUnitHealth(site.id)
+                Spring.SetUnitHealth(site.id,math.min(spec.hp,hp+spec.hp*.4/spec.seconds))
+                Spring.SetUnitRulesParam(site.id,"built",site.build/spec.seconds,{public=true})
+                if site.build==spec.seconds then log("Built",pad.kind,"team",t.team,"site",i) end
+            end
+            if site.build==spec.seconds and not Spring.GetUnitIsStunned(site.id) then
+                if spec.power<0 then power=power-spec.power else demand=demand+spec.power end
+                yield=yield+(spec.yield or 0)
+            end
+        end
+    end
+    t.power,t.demand,t.rate=power,demand,math.min(1,power/math.max(1,demand))
+    return math.floor(yield*t.rate)
+end
+
+-- Count committed capacity as well as completed structures to avoid overbuilding.
+local function expand(t)
+    if seconds<t.nextBuild then return end
+    local mines,factories,spare=0,0,cfg.basePower
+    for _,site in pairs(t.sites) do
+        if site.kind=="factory" then factories=factories+1 end
+        if site.kind=="extractor" then mines=mines+1 end
+        spare=spare-cfg.industry[site.kind].power
+    end
+    local want=mines<2 and "extractor" or factories<1 and "factory" or
+        mines<4 and "extractor" or factories<2 and "factory" or "extractor"
+    if spare<cfg.industry[want].power then want="generator" end
+    if t.cash<cfg.industry[want].cost then return end
+    for i,pad in ipairs(cfg.pads) do
+        if pad.kind==want and build(t,i) then
+            t.nextBuild=seconds+(t.team==1 and 14-3*difficulty or 8)
+            return
+        end
+    end
+end
+
+local function enqueue(t,line,name,reserve)
+    local cost=cfg.cost[name]
+    if not cost or t.cash<cost+reserve or #line.queue>=8 or #t.army+queued(t)>=cfg.limit then return false end
+    t.cash=t.cash-cost
+    line.queue[#line.queue+1]=name
+    return true
+end
+
+local function ground(x,z)
+    x = math.max(32,math.min(Game.mapSizeX-32,x))
+    z = math.max(32,math.min(Game.mapSizeZ-32,z))
+    return {x,Spring.GetGroundHeight(x,z),z}
+end
+
+local function produce(t,line,rate)
+    local cycle=plans[line.plan]
+    local reserve=(t.team==1 or test) and 210 or 90
+    if line.auto and not line.queue[1] and enqueue(t,line,cycle[line.cycle],reserve) then
+        line.cycle=line.cycle==#cycle and 2 or line.cycle+1
+    end
+    local name=line.queue[1]
+    if not name then return end
+    local duration=cfg.roster[name].seconds
+    line.work=math.min(duration,line.work+.5*rate)
+    if line.work<duration then return end
+    -- An obstructed exit holds the paid unit at 100% until space is available.
+    local pad=cfg.pads[line.index]
+    local hx,hz=cfg.bases[t.team][1],cfg.bases[t.team][2]
+    if pad then hx,hz=pad.x,pad.z end
+    local span=pad and 158 or 215
+    for i=0,15 do
+        local a=pad and i*math.pi/8 or ((t.serial*5+i)%16-7.5)*.25
+        local x,z=hx+(1-2*t.team)*span*math.cos(a),hz+span*math.sin(a)
+        local clear=true
+        for _,id in ipairs(Spring.GetUnitsInCylinder(x,z,170)) do
+            local other=soldiers[id]
+            local ox,_,oz=Spring.GetUnitPosition(id)
+            local r=cfg.roster[name].radius+(other and cfg.roster[other.name].radius or 95)
+            if (ox-x)^2+(oz-z)^2<(r+4)^2 then clear=false break end
+        end
+        if clear then
+            local u=recruit(t,name,x,z)
+            if line.rally then
+                u.rally=line.rally
+                order(u.id,CMD.MOVE,ground(unpack(u.rally)),0)
+            end
+            table.remove(line.queue,1)
+            line.work=0
+            log("Produced",name,"team",t.team,"time",seconds,"line",line.index or 0)
+            return
+        end
+    end
+end
+
+local function industry(t)
+    produce(t,t,1)
+    for i in ipairs(cfg.pads) do
+        local site=t.sites[i]
+        if site and site.build==cfg.industry[site.kind].seconds then
+            local active=not Spring.GetUnitIsStunned(site.id)
+            if active and site.kind=="factory" then
+                produce(t,site,t.rate)
+                active=site.queue[1]~=nil
+            end
+            Spring.SetUnitRulesParam(site.id,"working",active and 1 or 0)
+        end
+    end
+end
+
+-- Allocate nearest viable sectors with a penalty for saturating one front.
+-- Keep units already fighting on their assigned flank until it changes hands.
+local function sector(t,u,x,z,load)
+    local best, index = math.huge, 0
+    for i,n in ipairs(nodes) do
+        local owned = n.owner==t.team
+        if owned or u.mode==doctrine.capture then
+            local threat = n.pressure[1-t.team]
+            local garrison = u.mode==doctrine.defend and 3 or 1
+            local excess = math.max(0,load[i]+1-threat-garrison)
+            local weight = distance(x,z,cfg.nodes[i]) + load[i]*125
+            if owned then
+                weight = weight + excess*1750 - math.min(threat,3)*240
+            else
+                weight = weight + load[i]*215 - 420
+            end
+            -- Concentrate reinforcements on a pinned sector until we hold
+            -- enough nearby strength, then release excess to the other fronts.
+            if t.priority==i and load[i]<math.min(8,threat+3) then
+                weight = weight-2400-excess*1350
+            end
+            if u.destination==i then weight = weight - 300 end
+            if weight<best then best,index = weight,i end
+        end
+    end
+    load[index] = load[index]+1
+    return index
+end
+
+local function move(u,destination,p,x,z,retreat)
+    if u.destination==destination and
+            (distance(x,z,p)<165 or Spring.GetUnitCommandCount(u.id)>0) then return end
+    local a = u.slot*2.4
+    local radius = (retreat or destination==0) and 200 or 56+(u.slot%3)*25
+    local target = ground(p[1]+math.cos(a)*radius,p[2]+math.sin(a)*radius)
+    order(u.id,retreat and CMD.MOVE or CMD.FIGHT,target,0)
+    u.destination = destination
+end
+
+local function manualOrder(u)
+    local m = u.manual
+    if m and m.cmd==CMD.ATTACK and Spring.GetUnitIsDead(m.params[1])~=false then
+        u.manual = nil
+        return
+    end
+    if m then order(u.id,m.cmd,m.params,0) end
+end
+
+-- A repair pulse costs no commands. Even a manually parked drone works,
+-- and a second drone considers the HP restored by the first one.
+local function repair(u,x,z)
+    local target,score
+    if not Spring.GetUnitIsStunned(u.id) then
+        for _,id in ipairs(Spring.GetUnitsInCylinder(x,z,cfg.repairRadius,u.team)) do
+            if id~=u.id and soldiers[id] then
+                local hp,max=Spring.GetUnitHealth(id)
+                if hp and hp>0 and hp<max and (not score or hp/max<score) then
+                    target,score=id,hp/max
+                end
+            end
+        end
+    end
+    if target then
+        local hp,max=Spring.GetUnitHealth(target)
+        Spring.SetUnitHealth(target,math.min(max,hp+32.5))
+        effect("mender")
+    end
+    if u.patient~=target then
+        u.patient=target
+        Spring.SetUnitRulesParam(u.id,"patient",target or -1,{public=true})
+    end
+end
+
+-- Escort a valuable nearby ground unit. A preference for the current lead
+-- avoids a formation oscillating when two squads pass one another.
+local function escort(t,u,x,z)
+    local target,best
+    for _,v in ipairs(t.army) do
+        if not support[v.name] and v.name~="arc" and not v.repair and v.mode~=doctrine.retreat then
+            local a,_,b=Spring.GetUnitPosition(v.id)
+            local score=math.sqrt((x-a)^2+(z-b)^2)-math.min(390,cfg.cost[v.name]*1.35)
+            if v.id==u.destination then score=score-145 end
+            if u.name=="mender" then
+                local hp,max=Spring.GetUnitHealth(v.id)
+                score=score-(1-hp/max)*390
+            end
+            if not best or score<best then best,target=score,v.id end
+        end
+    end
+    if not target then return false end
+    if u.destination~=target or Spring.GetUnitCommandCount(u.id)==0 then
+        order(u.id,CMD.GUARD,{target},0)
+        u.destination=target
+    end
+    return true
+end
+
+local function guide(t)
+    local load = {[0]=0}
+    for i in ipairs(nodes) do load[i]=0 end
+    local home,enemy = cfg.bases[t.team],teams[1-t.team]
+    local threatened = #Spring.GetUnitsInCylinder(home[1],home[2],580,enemy.team)
+    for _,u in ipairs(t.army) do
+        local id = u.id
+        local x,_,z = Spring.GetUnitPosition(id)
+        local hp,max = Spring.GetUnitHealth(id)
+        if u.name=="mender" then repair(u,x,z) end
+        local near = distance(x,z,home)<360
+        if near and hp<max then
+            hp = math.min(max,hp+max*0.045)
+            Spring.SetUnitHealth(id,hp)
+        end
+        if not u.repair and hp<max*0.28 and u.mode~=doctrine.retreat then
+            u.repair = true
+            Spring.SetUnitRulesParam(id,"repairing",1)
+        elseif u.repair and hp>=max*0.95 then
+            u.repair, u.destination = false,nil
+            Spring.SetUnitRulesParam(id,"repairing",0)
+            manualOrder(u)
+        end
+
+        if u.rally and (u.repair or distance(x,z,u.rally)<68 or Spring.GetUnitCommandCount(id)==0) then
+            u.rally=nil
+        end
+        if u.rally then
+            -- Finish the factory waypoint before the unit joins its doctrine.
+        elseif u.repair or u.mode==doctrine.retreat then
+            move(u,-1,home,x,z,true)
+        elseif support[u.name] and u.mode>=doctrine.capture and u.mode<=doctrine.assault then
+            if not escort(t,u,x,z) then move(u,-1,home,x,z,true) end
+        elseif u.mode==doctrine.assault then
+            if u.destination~=-2 or Spring.GetUnitCommandCount(id)==0 then
+                order(id,CMD.ATTACK,{enemy.hq},0)
+                u.destination = -2
+            end
+        elseif u.mode==doctrine.capture or u.mode==doctrine.defend then
+            local i = 0
+            if load[0]<threatened*2 or (u.mode==doctrine.defend and u.slot%4==0) then
+                load[0] = load[0]+1
+            else
+                i = sector(t,u,x,z,load)
+            end
+            move(u,i,cfg.nodes[i] or home,x,z,false)
+        end
+    end
+end
+
+-- The rival has the same production and capture rules. On higher levels
+-- it mobilizes sooner and will exploit a lead with a citadel strike.
+local function opponent()
+    local t = teams[1]
+    local delay = ({30,10,0})[difficulty]
+    if seconds<delay then return false end
+    -- Keep a push committed through small losses instead of switching modes
+    -- every time the two production lines complete a unit.
+    local requiredLead = t.mode==doctrine.assault and 1 or 5
+    local canPush = seconds>=({360,200,105})[difficulty] and #t.army>=#teams[0].army+requiredLead
+    local mode = canPush and doctrine.assault or doctrine.capture
+    if mode~=t.mode then
+        t.mode = mode
+        for _,u in ipairs(t.army) do
+            if not u.repair then
+                setOrder(u,mode)
+            else
+                u.mode = mode
+                Spring.SetUnitRulesParam(u.id,"order",mode)
+            end
+        end
+    end
+    return true
+end
+
+function gadget:GameFrame(frame)
+    if not startFrame or winner~=-1 then return end
+    for s=0,1 do if not teams[s].hq then finish(1-s,2) return end end
+    local elapsed = frame-startFrame
+    if elapsed<=0 or elapsed%15~=0 then return end
+    seconds = math.floor(elapsed/30)
+    local held = relays()
+    for s=0,1 do
+        local t = teams[s]
+        t.income = 7+grid(t)+2*held[s]+(s==1 and 2*(difficulty-2) or 0)
+        if elapsed%30==0 then
+            t.cash = t.cash+t.income
+            t.score = math.min(cfg.goal,t.score+math.max(0,held[s]-2))
+            if t.score>=cfg.goal then finish(s,1) return end
+        end
+        if s==1 or test then expand(t) end
+        industry(t)
+    end
+    guide(teams[0])
+    if opponent() then guide(teams[1]) end
+    report()
+end
+
+local function selection(args,first)
+    local selected,seen = {},{}
+    if not args[first] then return teams[0].army,true end
+    for i=first,#args do
+        local u = soldiers[tonumber(args[i])]
+        if u and u.team==0 and not seen[u] then
+            selected[#selected+1] = u
+            seen[u] = true
+        end
+    end
+    return selected,false
+end
+
+local function direct(u,cmd,params)
+    setOrder(u,0,{cmd=cmd,params=params})
+    manualOrder(u)
+end
+
+local function formation(args,line)
+    local ax,az = tonumber(args[2]),tonumber(args[3])
+    if not ax or not az then return end
+    local units = selection(args,line and 6 or 4)
+    local dx,dz = 0,0
+    if line then
+        local bx,bz = tonumber(args[4]),tonumber(args[5])
+        if not bx or not bz then return end
+        dx,dz = bx-ax,bz-az
+        -- Preserve lateral ordering along a drawn front to minimize crossings.
+        local projection = {}
+        for _,u in ipairs(units) do
+            local x,_,z = Spring.GetUnitPosition(u.id)
+            projection[u] = x*dx + z*dz
+        end
+        local sorted = {unpack(units)}
+        table.sort(sorted,function(a,b) return projection[a]<projection[b] end)
+        units = sorted
+    end
+    local spacing=44
+    for _,u in ipairs(units) do spacing=math.max(spacing,cfg.roster[u.name].radius*2+6) end
+    local cols = math.ceil(math.sqrt(#units))
+    for i,u in ipairs(units) do
+        local x,z
+        if line then
+            local f = #units==1 and 0.5 or (i-1)/(#units-1)
+            x,z = ax+f*dx,az+f*dz
+        else
+            x = ax+((i-1)%cols-(cols-1)/2)*spacing
+            z = az+(math.floor((i-1)/cols)-(math.ceil(#units/cols)-1)/2)*spacing
+        end
+        direct(u,CMD.MOVE,ground(x,z))
+    end
+end
+
+function gadget:RecvLuaMsg(msg,player)
+    local _,active,spectator,team = Spring.GetPlayerInfo(player)
+    if not active or spectator or team~=0 or not teams or #msg>1024 then return end
+    local args = {}
+    for word in msg:gmatch("%S+") do args[#args+1] = word end
+    local cmd, arg = args[1], args[2]
+    if cmd=="start" and not startFrame then
+        deploy(arg=="1" and 1 or arg=="3" and 3 or 2,args[3])
+    elseif cmd=="restart" then
+        startFrame = nil
+        for s=0,1 do
+            for _,id in ipairs(Spring.GetTeamUnits(s)) do Spring.DestroyUnit(id,false,true) end
+        end
+        reset()
+    elseif cmd=="exit" and winner~=-1 then
+        Spring.GameOver({winner})
+    elseif not startFrame or winner~=-1 then
+        return
+    elseif cmd=="resign" then
+        finish(1,3)
+    elseif cmd=="priority" then
+        local t,i=teams[0],tonumber(arg)
+        if nodes[i] then t.priority=t.priority==i and 0 or i end
+    elseif cmd=="build" then
+        local success=build(teams[0],tonumber(arg))
+        publish("buildSite",success and tonumber(arg) or 0)
+        publish("buildResult",(Spring.GetGameRulesParam("buildResult") or 0)+1)
+    elseif cmd=="production" then
+        local t,index=teams[0],tonumber(arg)
+        local line=index==0 and t or t.sites[index]
+        if not line or (line~=t and (line.kind~="factory" or line.build<cfg.industry.factory.seconds)) then return end
+        local action,value=args[3],args[4]
+        if action=="plan" then
+            line.plan,line.cycle,line.auto=line.plan%#plans+1,2,true
+        elseif action=="auto" then
+            line.auto=not line.auto
+        elseif action=="train" then
+            enqueue(t,line,value,0)
+        elseif action=="cancel" then
+            local i=tonumber(value)
+            if i and line.queue[i] then
+                if i==1 then line.work=0 end
+                t.cash=t.cash+cfg.cost[table.remove(line.queue,i)]
+            end
+        elseif action=="rally" then
+            local x,z=tonumber(value),tonumber(args[5])
+            if x and z and x>=0 and x<=Game.mapSizeX and z>=0 and z<=Game.mapSizeZ then line.rally={x,z} end
+        elseif action=="clear" then
+            line.rally=nil
+        end
+    elseif doctrine[cmd] then
+        local units,all = selection(args,2)
+        if all then teams[0].mode = doctrine[cmd] end
+        for _,u in ipairs(units) do
+            setOrder(u,doctrine[cmd])
+            order(u.id,CMD.STOP,{},0)
+        end
+    elseif cmd=="move" or cmd=="line" then
+        formation(args,cmd=="line")
+    elseif cmd=="attack" then
+        local target = tonumber(arg)
+        if target and Spring.GetUnitTeam(target)==1 then
+            for _,u in ipairs(selection(args,3)) do
+                if support[u.name] then
+                    setOrder(u,doctrine.assault)
+                else
+                    direct(u,CMD.ATTACK,{target})
+                end
+            end
+        end
+    else
+        return
+    end
+    report()
+    return true
+end

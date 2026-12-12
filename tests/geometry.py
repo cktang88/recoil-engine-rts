@@ -1,0 +1,103 @@
+"""Validate all shipped articulated S3O detail levels without a GPU or engine."""
+from pathlib import Path
+from struct import unpack_from
+import unittest
+
+import numpy as np
+
+
+MODELS = Path(__file__).resolve().parents[1] / 'games/CalderaCommand.sdd/objects3d'
+MOBILE = ('wisp', 'strider', 'bastion', 'lance', 'mite', 'kiln', 'needle', 'arc',
+          'mender', 'aegis', 'tempest', 'titan')
+
+
+class Geometry(unittest.TestCase):
+    def read_model(self, name):
+        data = (MODELS / f'{name}.s3o').read_bytes()
+        self.assertEqual(data[:12], b'Spring unit\0')
+        pieces = {}
+
+        def walk(ptr, parent=None):
+            n, children, table, nv, vs, _, primitive, ni, ix, _, x, y, z = unpack_from('<10i3f', data, ptr)
+            label = data[n:data.index(b'\0', n)].decode()
+            self.assertNotIn(label, pieces)
+            self.assertEqual(primitive, 0)
+            vertices = np.frombuffer(data, '<f4', count=nv*8, offset=vs).reshape(-1, 8)
+            faces = np.frombuffer(data, '<u4', count=ni, offset=ix).reshape(-1, 3)
+            self.assertTrue(np.isfinite(vertices).all())
+            self.assertTrue((faces < nv).all())
+            self.assertTrue(np.allclose(np.linalg.norm(vertices[:, 3:6], axis=1), 1, atol=1e-4))
+            self.assertTrue(((vertices[:, 6:] >= 0) & (vertices[:, 6:] <= 1)).all())
+            stripe = np.floor(vertices[faces, 6]*16)
+            self.assertTrue((stripe == stripe[:, :1]).all(), label)
+            pieces[label] = parent, (x, y, z), vertices[:, :3], len(faces)
+            for child in unpack_from(f'<{children}i', data, table):
+                walk(child, label)
+
+        walk(unpack_from('<i', data, 36)[0])
+        return pieces
+
+    def test_script_rigs(self):
+        """The unit script requires the same named pivots at every distance."""
+        legs = dict(strider=2, bastion=6, titan=2, mite=4, kiln=4)
+        extras = {
+            'wisp': ('fan1', 'fan2', 'pod1', 'pod2'),
+            'mender': ('gyro', 'arm1', 'arm2'),
+            'aegis': ('halo', *(f'wheel{i}' for i in range(1, 7))),
+            'needle': tuple(f'wheel{i}' for i in range(1, 5)),
+            'arc': ('coil',),
+        }
+        for model in MOBILE:
+            with self.subTest(model=model):
+                pieces = self.read_model(model)
+                self.assertEqual(pieces['turret'][0], 'root')
+                self.assertEqual(pieces['pitch'][0], 'turret')
+                self.assertEqual(pieces['muzzle'][0], 'pitch')
+                if model in ('strider', 'bastion', 'kiln', 'tempest', 'titan'):
+                    self.assertEqual(pieces['muzzle2'][0], 'pitch')
+                for i in range(1, legs.get(model, 0) + 1):
+                    self.assertEqual(pieces[f'shin{i}'][0], f'thigh{i}')
+                    self.assertEqual(pieces[f'foot{i}'][0], f'shin{i}')
+                for name in extras.get(model, ()):
+                    self.assertIn(name, pieces)
+                self.assertTrue((MODELS.parent / 'ui' / f'{model}.png').is_file())
+
+    def test_industry_rigs(self):
+        for name, joints in {'generator': ('rotor',), 'extractor': ('rotor',),
+                             'factory': ('gantry', 'fan')}.items():
+            with self.subTest(model=name):
+                pieces = self.read_model(name)
+                for joint in joints:
+                    self.assertEqual(pieces[joint][0], 'root')
+                self.assertTrue((MODELS.parent / 'ui' / f'{name}.png').is_file())
+
+    def test_articulated_meshes(self):
+        for model in MOBILE + ('citadel', 'relay', 'extractor', 'generator', 'factory'):
+            with self.subTest(model=model):
+                pieces = self.read_model(model)
+                totals = np.zeros(3, dtype=int)
+                for joint, (_, _, original, count) in pieces.items():
+                    if joint.startswith(('mid_', 'far_')) or not count:
+                        continue
+                    totals[0] += count
+                    extent = np.ptp(original, axis=0).max()
+                    for i, prefix in enumerate(('mid_', 'far_'), 1):
+                        parent, offset, verts, n = pieces[prefix + joint]
+                        self.assertEqual(parent, joint)
+                        self.assertEqual(offset, (0, 0, 0))
+                        self.assertGreater(n, 0)
+                        totals[i] += n
+                        # Catch a lost leg tip or mast even when the rest of
+                        # the unit is large enough to hide it in global bounds.
+                        for op in (np.min, np.max):
+                            drift = np.abs(op(original, axis=0) - op(verts, axis=0)).max()
+                            self.assertLessEqual(drift / extent, .04 if i == 1 else .065, prefix + joint)
+                close, mid, far = totals
+                print(f'{model:8}   {close:5}  {mid:5}  {far:5} triangles')
+                self.assertGreater(close, 0)
+                self.assertLess(mid / close, .36)
+                self.assertLess(far / close, .10 if model in MOBILE else .13)
+
+
+if __name__ == '__main__':
+    unittest.main()
