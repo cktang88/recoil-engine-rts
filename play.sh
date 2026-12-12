@@ -2,13 +2,16 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 root="$PWD"
+platform=$(uname -s)
 engine="$root/.runtime/engine"
-mkdir -p "$engine"
-if [[ ! -x "$engine/spring" || ! -x "$engine/spring-headless" ]]; then
+if [[ $platform == Darwin ]]; then
+    source "$root/tools/macos.sh"
+elif [[ ! -x "$engine/spring" || ! -x "$engine/spring-headless" ]]; then
     if [[ $(uname -sm) != 'Linux x86_64' ]]; then
-        echo "The automatic installer requires Linux x86_64. See README.md." >&2
+        echo "Use Linux x86-64 or macOS 26+ on Apple Silicon. See README.md." >&2
         exit 1
     fi
+    mkdir -p "$engine"
     archive="$root/.runtime/recoil.7z"
     # The unpacked Linux 7z binary locates 7z.so relative to argv[0].
     if ! extractor=$(type -P 7z || type -P 7zz || type -P 7za); then
@@ -28,10 +31,21 @@ for folder in games/CalderaCommand.sdd maps/Caldera.sdd maps/NeedlePass.sdd; do
         ln -sfn "$root/$folder" "$folder"
     fi
 done
-if [[ ! -f caldera.cfg ]]; then cp "$root/settings.cfg" caldera.cfg; fi
+seed_config() {
+    cp "$root/settings.cfg" "$1"
+    if [[ $platform == Darwin ]]; then
+        printf '\nMacRenderScale = 1\nLoadingMT = 0\n' >> "$1"
+    fi
+}
+if [[ ! -f caldera.cfg ]]; then seed_config caldera.cfg; fi
 if [[ ${1:-} == --install ]]; then exit 0; fi
 binary=spring
 script="$root/games/CalderaCommand.sdd/LuaUI/skirmish.txt"
+if [[ ${1:-} == --check ]]; then
+    seed_config render-check.cfg
+    sed 's/autotest=0/autotest=0; rendercheck=1/' "$script" >render-check.txt
+    exec /bin/bash "$root/tools/check-render.sh"
+fi
 if [[ ${1:-} == --test ]]; then
     formation=${2:-armada}
     case "$formation" in
@@ -51,6 +65,6 @@ fi
 config="$engine/caldera.cfg"
 if [[ $binary == spring-headless ]]; then
     config="$engine/test.cfg"
-    cp "$root/settings.cfg" "$config"
+    seed_config "$config"
 fi
 exec "./$binary" --isolation --only-local --config "$config" "$script"

@@ -242,6 +242,19 @@ function GameStart()
 end
 if S.GetGameFrame()>0 then GameStart() end
 
+-- The launcher can exercise the actual renderer without desktop input
+-- automation. Keep the normal HUD and game rules active for this run.
+if tostring(S.GetModOptions().rendercheck)=="1" then
+  function GameFrame(f)
+    if f==90 then deploy() end
+    if f==240 and playing then focus(2048,2048,1070) end
+    if f==1200 then
+      if playing then S.Echo("CALDERA graphics check complete") end
+      quit()
+    end
+  end
+end
+
 function Update(dt)
   dt=dt or S.GetLastUpdateSeconds()
   clock=clock+dt
