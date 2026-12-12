@@ -19,6 +19,7 @@ local doctrine = {capture=1, defend=2, assault=3, retreat=4, stop=5}
 local number = {}
 for i,name in ipairs(cfg.units) do number[name] = i end
 local teams, nodes, soldiers, startFrame, seconds, winner, difficulty
+local training
 local function log(...)
     if test then Spring.Echo("[Caldera Command]", ...) end
 end
@@ -108,6 +109,10 @@ local function report()
 end
 
 local function reset()
+    training=false
+    publish("training",0)
+    publish("trainingMoved",0)
+    publish("trainingQueued",0)
     startFrame, winner, seconds, difficulty = nil, -1, 0, 2
     teams, nodes, soldiers = {}, {}, {}
     for side=0,1 do
@@ -182,6 +187,27 @@ local function deploy(level,formation)
     log("Deployed armies",#teams[0].army,#teams[1].army,"difficulty",level)
 end
 
+-- Practice uses the real map, order handling, construction and capture rules.
+-- Hold both armies at deployment until the player issues orders. Keep the
+-- rival passive even if a trainee explores all the way to the far Citadel.
+local function tutorial()
+    training=true
+    publish("training",1)
+    teams[0].cash=1200
+    teams[1].income=0
+    for side=0,1 do
+        local t=teams[side]
+        t.mode,t.auto=doctrine.stop,false
+        for _,u in ipairs(t.army) do
+            setOrder(u,doctrine.stop)
+            order(u.id,CMD.STOP,{},0)
+            if side==1 then order(u.id,CMD.FIRE_STATE,{0},0) end
+        end
+    end
+    order(teams[1].hq,CMD.FIRE_STATE,{0},0)
+    deploy(1,"armada")
+end
+
 function gadget:GameStart()
     for _,p in ipairs(cfg.nodes) do
         local id = create("relay",p[1],p[2],Spring.GetGaiaTeamID())
@@ -218,7 +244,7 @@ local function effect(kind)
 end
 
 function gadget:UnitPreDamaged(id,def,team,damage,paralyzer,weapon,projectile,attacker,attackerDef)
-    if not startFrame or winner ~= -1 or team == Spring.GetGaiaTeamID() then return 0,0 end
+    if training or not startFrame or winner ~= -1 or team == Spring.GetGaiaTeamID() then return 0,0 end
     if damage<=0 then return damage,1 end
     if test and attackerDef then effect(UnitDefs[attackerDef].name) end
     if soldiers[id] then
@@ -308,7 +334,7 @@ local function build(t,i)
     end
     local id=create(pad.kind,pad.x,pad.z,t.team)
     t.cash=t.cash-spec.cost
-    t.sites[i]={id=id,index=i,kind=pad.kind,build=0,work=0,queue={},plan=t.plan,auto=true,cycle=2}
+    t.sites[i]={id=id,index=i,kind=pad.kind,build=0,work=0,queue={},plan=t.plan,auto=not training,cycle=2}
     Spring.SetUnitHealth(id,spec.hp*.2)
     Spring.SetUnitRulesParam(id,"built",0,{public=true})
     log("Started",pad.kind,"team",t.team,"site",i)
@@ -611,21 +637,25 @@ function gadget:GameFrame(frame)
     local elapsed = frame-startFrame
     if elapsed<=0 or elapsed%15~=0 then return end
     works.tick()
-    seconds = math.floor(elapsed/30)
+    -- Construction, income and capture keep running on the simulation clock.
+    -- The match clock, score and opposing economy stay frozen during practice.
+    if not training then seconds = math.floor(elapsed/30) end
     local held = relays()
-    for s=0,1 do
+    for s=0,training and 0 or 1 do
         local t = teams[s]
         t.income = 7+grid(t)+2*held[s]+(s==1 and 2*(difficulty-2) or 0)
         if elapsed%30==0 then
             t.cash = t.cash+t.income
-            t.score = math.min(cfg.goal,t.score+math.max(0,held[s]-2))
-            if t.score>=cfg.goal then finish(s,1) return end
+            if not training then
+                t.score = math.min(cfg.goal,t.score+math.max(0,held[s]-2))
+                if t.score>=cfg.goal then finish(s,1) return end
+            end
         end
         if s==1 or test then expand(t) end
         industry(t)
     end
     guide(teams[0])
-    if opponent() then guide(teams[1]) end
+    if not training and opponent() then guide(teams[1]) end
     report()
 end
 
@@ -669,6 +699,7 @@ local function formation(args,line)
     local spacing=44
     for _,u in ipairs(units) do spacing=math.max(spacing,cfg.roster[u.name].radius*2+6) end
     local cols = math.ceil(math.sqrt(#units))
+    local relayMove = training and not line and distance(ax,az,cfg.nodes[1])<=160
     for i,u in ipairs(units) do
         local x,z
         if line then
@@ -679,6 +710,10 @@ local function formation(args,line)
             z = az+(math.floor((i-1)/cols)-(math.ceil(#units/cols)-1)/2)*spacing
         end
         direct(u,CMD.MOVE,ground(x,z))
+        if relayMove and u.name~="arc" then
+            publish("trainingMoved",1)
+            relayMove=false
+        end
     end
 end
 
@@ -688,7 +723,9 @@ function gadget:RecvLuaMsg(msg,player)
     local args = {}
     for word in msg:gmatch("%S+") do args[#args+1] = word end
     local cmd, arg = args[1], args[2]
-    if cmd=="start" and not startFrame then
+    if cmd=="tutorial" and not startFrame then
+        tutorial()
+    elseif cmd=="start" and not startFrame then
         deploy(arg=="1" and 1 or arg=="3" and 3 or 2,args[3])
     elseif cmd=="restart" then
         startFrame = nil
@@ -727,7 +764,9 @@ function gadget:RecvLuaMsg(msg,player)
         elseif action=="auto" then
             line.auto=not line.auto
         elseif action=="train" then
-            enqueue(t,line,value,0)
+            if enqueue(t,line,value,0) and training and line~=t then
+                publish("trainingQueued",1)
+            end
         elseif action=="cancel" then
             local i=tonumber(value)
             if i and line.queue[i] then

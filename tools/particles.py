@@ -120,7 +120,12 @@ def clouds():
                        + 1.82*fine + .53*np.exp(-radius**2*12) - t*.15)
         region = np.s_[(i//4)*n:(i//4+1)*n,(i%4)*n:(i%4+1)*n]
         smoke[region] = rgba(scattered*mask,opacity)
-        fire[region] = rgba((hot**1.84 + .075)*opacity,opacity)
+        # Retain orange in the turbulent edges while the interior burns
+        # through yellow to white. Cool lobe edges before the dense core.
+        heat = saturate(hot + .13 - .15*t)
+        emission = np.stack([.21+.99*heat, .055+1.12*heat**1.65,
+                             .012+.94*heat**3.4, np.ones_like(heat)],axis=-1)
+        fire[region] = np.uint8(255*saturate(emission)*opacity[..., None])
     save("vortex",smoke)
     save("fireball",fire)
 

@@ -20,11 +20,12 @@ local profiles={
   tempest={1,.33,.05,89,.53,12}, titan={1,.45,.109,146,.90,13},
   citadel={1,.28,.095,84,.54,7},
 }
-local collapse={1,.185,.024,145,.88,24}
+local collapse={1,.32,.046,188,1.12,33}
 local rupture={
-  [WeaponDefNames.breakup.id]={1,.24,.03,78,.6,14},
-  [WeaponDefNames.catastrophe.id]={1,.29,.07,235,1.25,38},
+  [WeaponDefNames.breakup.id]={1,.36,.06,103,.78,23},
+  [WeaponDefNames.catastrophe.id]={1,.37,.08,297,1.46,45},
 }
+local ignition={1,.89,.64}
 local types={}
 for key,profile in pairs(profiles) do
   types[UnitDefNames[key].weapons[1].weaponDef]=profile
@@ -83,7 +84,18 @@ function lights.collect(units,cx,cy,cz)
       local p=e[5]
       local size=e[7] and .78 or 1
       local power=p[5]*size*(1-age)^2
-      lamp(e[1],e[2],e[3],p,p[4]*size,power,not types[e[8]] and 1 or 0,age)
+      if types[e[8]] then
+        lamp(e[1],e[2],e[3],p,p[4]*size,power,0,age)
+      else
+        -- Brief reflected flash on the ground and nearby armor, fading
+        -- to a smaller amber light as the secondary flames rise.
+        local pulse=math.max(0,1-age*e[6]/6)
+        local tint=p
+        if pulse>0 then
+          tint={1,p[2]+(ignition[2]-p[2])*pulse,p[3]+(ignition[3]-p[3])*pulse}
+        end
+        lamp(e[1],e[2],e[3],tint,p[4]*(1+.32*pulse),power*(1+1.8*pulse+.65*age),1,age)
+      end
     end
   end
   -- Brief signal on transfer of ownership.

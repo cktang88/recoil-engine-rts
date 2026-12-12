@@ -33,7 +33,7 @@ game=$!
 bad='Error:|Fatal:|stack traceback|native shading fallback|terrain light fallback|bloom disabled|screen effects (disabled|unavailable)'
 wait_for_graphics() {
     local deadline=$((SECONDS+200))
-    until grep -Fq "$1" "$log"; do
+    until [[ $(grep -Fc "$1" "$log" || true) -ge ${2:-1} ]]; do
         if ! kill -0 "$game" 2>/dev/null || grep -Eq "$bad" "$log" || (( SECONDS>deadline )); then
             echo "Failed waiting for $1"
             tail -n 22 "$log"
@@ -54,6 +54,62 @@ sleep 1
 window=$(xdotool getwindowfocus)
 read -r w h < <(xdotool getwindowgeometry --shell "$window" | awk -F= '/^WIDTH=/{w=$2} /^HEIGHT=/{print w,$2}')
 snapshot_graphics deployment
+factoryEvents=1
+if [[ ${CALDERA_TUTORIAL:-0} == 1 ]]; then
+    factoryEvents=2
+    # Run the lesson without skipping any objective, then verify that we
+    # can still deploy and play the normal skirmish from the same session.
+    [[ "$w" == 1280 && "$h" == 800 ]] || { echo "Tutorial test needs 1280x800"; exit 1; }
+    lesson_click() {
+        xdotool mousemove --window "$window" "$1" "$2"
+        sleep .55
+        xdotool click "${3:-1}"
+        sleep .75
+    }
+    lesson_step() {
+        wait_for_graphics "CALDERA tutorial, $1,"
+        sleep .65
+    }
+    lesson_click 266 674
+    lesson_step 1
+    snapshot_graphics tutorial
+    lesson_click 640 310
+    lesson_step 2
+    lesson_click 572 50
+    lesson_step 3
+    xdotool mousemove --window "$window" 850 440
+    sleep .6
+    snapshot_graphics relay
+    lesson_click 640 400 3
+    lesson_step 4
+    xdotool key space
+    lesson_step 5
+    lesson_click 305 610
+    snapshot_graphics sites
+    lesson_click 299 356
+    lesson_step 6
+    lesson_click 469 611
+    lesson_click 520 356
+    lesson_step 7
+    lesson_click 621 607
+    lesson_click 772 356
+    lesson_step 8
+    wait_for_graphics "CALDERA factory online"
+    sleep 1
+    snapshot_graphics factory
+    lesson_click 783 559
+    lesson_step 9
+    lesson_click 922 713
+    lesson_step 10
+    xdotool key x
+    sleep .8
+    snapshot_graphics orders
+    lesson_click 291 744
+    lesson_step 11
+    snapshot_graphics complete
+    lesson_click 1171 266
+    sleep 1
+fi
 xdotool key g
 wait_for_graphics "CALDERA mesh tier, 3,"
 sleep 1
@@ -108,9 +164,9 @@ if [[ "$w" == 1280 && "$h" == 800 ]]; then
     click_map 1212 2220
     xdotool mousemove --window "$window" 640 400
     xdotool click --repeat 5 --delay 480 4
-    wait_for_graphics "CALDERA factory online"
+    wait_for_graphics "CALDERA factory online" "$factoryEvents"
     click_hud 818 562
-    wait_for_graphics "CALDERA factory selected"
+    wait_for_graphics "CALDERA factory selected" "$factoryEvents"
     xdotool mousemove --window "$window" 640 400
     sleep .7
     snapshot_graphics industry

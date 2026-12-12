@@ -79,6 +79,8 @@ local paused=false
 local music=true
 local clean,slow=false,false
 local help=false
+local lesson=VFS.Include("LuaUI/tutorial.lua")
+local lessonUI
 local chosen=2
 local buttons={}
 local hint
@@ -226,6 +228,11 @@ local function deploy()
   send("start "..chosen.." "..formation)
   sound("deploy")
 end
+local function practice()
+  if not ready or playing then return end
+  send("tutorial")
+  sound("deploy")
+end
 local function replay()
   if paused then togglePause() end
   send("restart")
@@ -306,6 +313,7 @@ function Update(dt)
   local running=rule("started")==1
   if running~=playing then
     playing=running
+    lesson.stop()
     factoryIndex,placement,buildResult=0,nil,rule("buildResult")
     readyFactories={}
     earthSerial=rule("earthSerial")
@@ -317,8 +325,13 @@ function Update(dt)
     if playing then
       page=1
       cam=openingCamera()
-      pan(.7)
-      notify("FLEET DEPLOYED    /    SECURING RELAYS")
+      if rule("training")==1 then
+        lesson.start(lessonUI)
+        notify("PRACTICE    /    RIVAL INACTIVE")
+      else
+        pan(.7)
+        notify("FLEET DEPLOYED    /    SECURING RELAYS")
+      end
     end
   end
   if playing and winner<0 then
@@ -377,6 +390,7 @@ function Update(dt)
     return
   end
   if winner>=0 or paused then return end
+  lesson.update(selection,cam,factoryIndex,placement)
   for i=1,5 do
     local owner=rule("owner"..i,-1)
     if prior[i] and prior[i]~=owner then
@@ -476,6 +490,12 @@ local function button(x,y,w,h,str,action,active,desc)
   if hot then box(x,y,w,2,bright) end
   text(str,x+w/2,y+h/2,18,active and BG or hot and bright or dim,"c")
 end
+lessonUI={cfg=cfg,rule=rule,sound=sound,button=button,box=box,text=text,hit=hit,panel=panel,
+  gold=gold,cyan=cyan,steel=steel,bright=bright,dim=dim,leave=replay,
+  center=function(x,z,d)
+    cam.angle,cam.pitch=0,2.69
+    focus(x,z,d)
+  end}
 local function logo(x,y,s)
   local function wing(points,c)
     local p={}
@@ -585,6 +605,11 @@ local function opening()
   box(x,y-263,402,64,hot and bright or gold)
   text(ready and "DEPLOY FLEET" or "SYNCHRONIZING",x+21,y-231,30,BG)
   text("ENTER    /    >>",x+380,y-231,17,BG,"r")
+  local learn=hit(x,y-314,402,42,practice)
+  box(x,y-314,402,42,learn and cyan or steel)
+  box(x,y-314,4,42,cyan)
+  text("PLAY TUTORIAL",x+20,y-293,22,learn and BG or cyan)
+  text("GUIDED PRACTICE    /    J",x+384,y-293,16,learn and BG or bright,"r")
   button(x,43,135,38,"FIELD GUIDE",function() help=true end)
   button(x+144,43,110,38,"QUIT",quit)
   button(x+263,43,139,38,"UNIT SCALE   G",compare)
@@ -728,10 +753,11 @@ end
 local function topBar()
   local x=W/2
   panel(x-276,H-83,552,83)
-  text(timer(rule("seconds")),x,H-21,22,bright,"c")
+  text(rule("training")==1 and "PRACTICE" or timer(rule("seconds")),x,H-21,22,bright,"c")
   for i=1,5 do
     local px=x+(i-3)*36
     badge(i,px,H-54,16)
+    if i==1 then lesson.target("relay",px-15,H-73,30,35) end
     hit(px-15,H-73,30,35,function() focus(cfg.nodes[i][1],cfg.nodes[i][2],1070) end,
         "Relay "..letters[i].."  /  Click to focus  /  Right-click to toggle fleet priority",
         function() send("priority "..i) sound("order") end)
@@ -752,6 +778,7 @@ local function topBar()
   text("+"..rule("income0").."/s",151,H-45,19,cyan)
   box(204,H-62,1,33,steel)
   text(rule("count0").." / "..cfg.limit,251,H-45,22,bright,"c")
+  lesson.target("home",18,H-73,282,55)
   hit(18,H-73,282,55,function() focus(homeX,homeZ,970) end,"Alloy   /   Income   /   Fleet strength     ·     Focus Citadel")
   panel(18,H-106,282,32)
   local rate=rule("rate0",100)
@@ -779,6 +806,7 @@ local function structures(x,w)
       placement=nil
       notify(kind=="generator" and "ALL GENERATORS BUILT" or "HOLD ANOTHER RELAY TO EXPAND")
     end,desc)
+    lesson.target(kind,px,171,span-6,60)
     panel(px,171,span-6,60)
     if hot or placement==kind then box(px,171,span-6,60,steel) box(px,171,span-6,3,gold) end
     image(kind..".png",px+2,172,59,59)
@@ -798,6 +826,7 @@ local function productionBar(x,w)
   end
   local pad=cfg.pads[factoryIndex]
   local label=pad and "FACTORY  "..(pad.node and letters[pad.node] or pad.z<homeZ and "N" or "S") or "CITADEL"
+  if #lines>1 then lesson.target("line",x,237,186,36) end
   panel(x,237,w,36)
   local hot=hit(x,237,186,36,function()
     if #lines==1 then notify("BUILD A FACTORY FOR MORE QUEUES") else choose(lines[pos%#lines+1]) end
@@ -857,6 +886,7 @@ local function controls()
     local bx=x+15+(i-1)*step
     local active=mode==i
     local hot=hit(bx,37,step-5,78,function() order(i) end,orders[i])
+    if i==1 then lesson.target("secure",bx,37,step-5,78) end
     box(bx,37,step-5,78,hot and steel or ink)
     if active then box(bx,37,step-5,78,cyan,.14) box(bx,37,step-5,3,cyan) end
     text(i,bx+9,101,15,dim)
@@ -882,6 +912,7 @@ local function controls()
   panel(x,18,w,213)
   local tab=(w-22)/#cfg.pages
   for i,group in ipairs(cfg.pages) do
+    if i==1 and page~=1 then lesson.target("wisp",x+14,189,tab-6,32) end
     button(x+14+tab*(i-1),189,tab-6,32,group:upper(),function() page=i sound("click") end,
       page==i,"Show "..group:lower().."    /    B to cycle")
   end
@@ -907,6 +938,10 @@ local function controls()
     local hot=hit(px,32,stride-6,109,function() train(i) end,tips[i],function()
       if #byType>0 then selectUnits(byType) sound("click") else notify("NO "..names[i].." IN THE FIELD") end
     end)
+    if slot==1 then
+      lesson.target("card",px,32,stride-6,109)
+      if u=="wisp" then lesson.target("wisp",px,32,stride-6,109) end
+    end
     box(px,32,stride-6,109,hot and steel or ink)
     local price=cfg.cost[u]
     local cx=px+(stride-6)/2
@@ -981,6 +1016,7 @@ local function overhead()
       if z>0 and z<1 then
         x,y=x/scale,y/scale
         local hot=hit(x-28,y-24,56,48,function() build(i) end,"Build "..pad.kind.."   /   "..cfg.industry[pad.kind].cost.." alloy")
+        lesson.target("pad"..i,x-23,y-23,46,46)
         diamond(x,y,20,BG)
         diamond(x,y,17,hot and bright or gold)
         text("+",x,y,25,BG,"c")
@@ -1026,7 +1062,11 @@ local function overlay()
     button(x+34,y+204,406,52,"RESUME",togglePause,true)
     button(x+34,y+148,199,45,"FIELD GUIDE",function() help=true end)
     button(x+241,y+148,199,45,music and "MUSIC   ON" or "MUSIC   OFF",function() music=not music song() end)
-    button(x+34,y+92,406,45,"WITHDRAW",function() togglePause() send("resign") end)
+    if rule("training")==1 then
+      button(x+34,y+92,406,45,"END LESSON",replay)
+    else
+      button(x+34,y+92,406,45,"WITHDRAW",function() togglePause() send("resign") end)
+    end
     button(x+34,y+36,406,45,"QUIT",quit)
   end
 end
@@ -1058,7 +1098,8 @@ function battlefield()
     box(x,y,w,39,BG,.96)
     text(hint,x+17,y+20,19,bright,nil,true)
   end
-  if paused or winner>=0 then buttons={} overlay() end
+  if paused or winner>=0 then buttons={} overlay()
+  elseif not help then lesson.draw(W,H,scale,clock,selection,factoryIndex,placement) end
 end
 
 local function fieldPoint(x,y)
@@ -1201,6 +1242,7 @@ function KeyPress(key,mods,repeating)
   end
   if help or paused then return true end
   if not playing then
+    if key==106 and not repeating then practice() return true end
     if key==103 then
       if not repeating then compare() end
       return true

@@ -2,7 +2,7 @@
 
 Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-time, single-player skirmish built for the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Give the fleet a standing order, direct reinforcements to a contested relay, or draw a formation for a single squad. Both sides can see the whole map.
 
-[Download Alpha 2](https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/downloads/v1.0.0-alpha.2/CalderaCommand.zip) · [Gameplay videos](#gameplay-videos) · [Launch the game](#launch) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls)
+[Download Alpha 3](https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/downloads/v1.0.0-alpha.3/CalderaCommand.zip) · [Gameplay videos](#gameplay-videos) · [Launch the game](#launch) · [Play the tutorial](#play-the-tutorial) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls)
 
 [![Titan firing its second round as the first strikes Bastion on Needle Pass](docs/screenshots/contact.jpg)][contact]
 
@@ -11,6 +11,12 @@ Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-
 [contact]: https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/main/docs/videos/contact.mp4
 
 ## Gameplay videos
+
+[![The second wave of fire after a Bastion is destroyed](docs/screenshots/fire.jpg)][fire]
+
+[**Explosion effects · 8 s · MP4**][fire] — See the opening flash, rising flames and cooling debris at two camera distances. This staged Recoil capture runs at two-thirds speed with the game's effects mixed into the clip.
+
+[fire]: https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/main/docs/videos/fire.mp4
 
 | Battle for the central relay | Units in motion |
 | --- | --- |
@@ -39,6 +45,20 @@ Extract the entire ZIP into a writable directory, or use the repository directly
 - **Windows x64** needs curl.exe, Windows PowerShell and [7-Zip](https://www.7-zip.org/). Double-click `play.cmd`. The Windows engine archive has been verified. The launcher was developed on Linux and still needs a test on Windows.
 
 The default window is 1280 × 800. To change it, close the game and adjust `XResolutionWindowed`, `YResolutionWindowed` or `Fullscreen` in `.runtime/engine/caldera.cfg` on Linux, `.runtime/windows/caldera.cfg` on Windows or `.runtime/macos-2026.09.03-test1/caldera.cfg` on Mac. The first run seeds this file from `settings.cfg`. Launching uses Recoil's isolation and local-only options. The engine log is `infolog.txt` in that same runtime directory.
+
+## Play the tutorial
+
+Click **Play Tutorial** under Deploy Fleet or press **J** at deployment. Practice on either map with 1,200 alloy, manual production and a stationary rival. The clock, damage and scoring stay off. Capture, income and construction still work.
+
+| Select the highlighted Wisp | Switch to factory production |
+| --- | --- |
+| [![Tutorial with the Wisp highlighted by gold brackets](docs/screenshots/tutorial.jpg)](docs/screenshots/tutorial.jpg) | [![The tutorial highlights the production selector](docs/screenshots/tutorial-factory.jpg)](docs/screenshots/tutorial-factory.jpg) |
+
+1. **Select and move.** Left-click the Wisp in the gold brackets. Click **A** at the top of the screen to see the relay. Right-click inside its circle to send the Wisp there. The badge turns blue when you take control.
+2. **Build a base.** Press **Space** to go home. Click **Extractor**, then a gold **+**. Repeat with **Generator** and **Factory**. When construction finishes, click the factory label or the **Citadel** bar above the unit cards to switch queues.
+3. **Give orders.** Click a unit card to start training. Press **X** to clear your selection, then **1** to give the entire fleet the Secure order.
+
+**Show Me** moves the camera back to the task. **Skip** advances one step. **End Lesson** returns to deployment. After the last step you can keep practicing or choose **Deployment** to set up a fresh match. Press **H** for the field guide.
 
 ## Your first match
 
@@ -71,7 +91,7 @@ The power readout shows demand divided by capacity. If demand exceeds supply, ex
 
 **Manage a line** by clicking its building or label. Click the name above the production cards to cycle between the Citadel and finished factories. Right-click that name to move the camera there. Use **Set Rally** and click terrain or the minimap to route new units through a waypoint before they follow fleet orders. **Clear** removes the waypoint for future units.
 
-Each line starts on Auto. Click the plan name to cycle through Balanced, Raiding, Siege and Titan. Changing plan enables Auto. It spends only when that line is empty and keeps 90 alloy in reserve. Toggle Auto off for manual control. Use the tabs or **B** to browse classes, click a portrait to buy a unit or click a queue slot for a full refund. Losing a factory refunds its outstanding unit orders. Each line holds eight orders. The shared cap of 52 counts all deployed and queued mobile units. A completed unit waits if all exits are blocked.
+In a skirmish, each line starts on Auto. Click the plan name to cycle through Balanced, Raiding, Siege and Titan. Changing plan enables Auto. It spends only when that line is empty and keeps 90 alloy in reserve. Toggle Auto off for manual control. Use the tabs or **B** to browse classes, click a portrait to buy a unit or click a queue slot for a full refund. Losing a factory refunds its outstanding unit orders. Each line holds eight orders. The shared cap of 52 counts all deployed and queued mobile units. A completed unit waits if all exits are blocked.
 
 ## Terrain
 
@@ -151,7 +171,7 @@ Titan and Bastion recoil one barrel at a time. Lance and the Citadel also have s
 
 A hit throws cooling sparks from the struck side and briefly heats the plating. A mobile unit shudders away from the contact while its feet stay anchored. EMP hits use a blue flash. These reactions follow damage events and leave aiming, pathfinding and collision unchanged. A ground strike kicks up dust and only shakes nearby units that take splash damage.
 
-Mite and Kiln walk in diagonal pairs. Bastion alternates tripods. Strider and Titan use two-link inverse kinematics with opposite knee bends. Their stance follows travel distance and their bodies settle as a foot lands. Walkers kick up dust as individual feet touch down. Tracked units and wheeled carriers leave paired ground marks. Wisp's exhaust follows the animated fans. Badly damaged units vent smoke and throw sparks. Hits, launches, projectile wakes and multi-stage ruptures use original sprites, including 16-frame smoke and fire animations. Rocket smoke drifts with the wind. Destruction displaces the background for a moment. Debris bounces, cools and leaves a charred patch. The renderer retains up to 40 wreck sites for 25 seconds each, and up to 64 projectile trails.
+Mite and Kiln walk in diagonal pairs. Bastion alternates tripods. Strider and Titan use two-link inverse kinematics with opposite knee bends. Their stance follows travel distance and their bodies settle as a foot lands. Walkers kick up dust as individual feet touch down. Tracked units and wheeled carriers leave paired ground marks. Wisp's exhaust follows the animated fans. Badly damaged units vent smoke and throw sparks. Hits, launches, projectile wakes and multi-stage ruptures use original sprites, including 16-frame smoke and fire animations. Rocket smoke drifts with the wind. Destruction briefly lights nearby armor and terrain. A white flash gives way to rising gold and orange flames, with a second burst six frames later. Backlit smoke darkens as the fire cools. Destruction displaces the background for a moment. Debris bounces, cools and leaves a charred patch. The renderer retains up to 40 wreck sites for 25 seconds each, and up to 64 projectile trails.
 
 For a close-up, select a unit and press **F**, then **V**. Orbit with the middle mouse button and press **T** to see an individual volley. Both armies continue to fight.
 
@@ -178,7 +198,7 @@ python3 tools/drive.py
 - `lua5.1 tests/gait.lua` checks biped foot height, planted foot angles, stance speed and settling at rest on level ground.
 - `./tests/skirmish.sh` runs an accelerated Linux match in the actual headless engine with both armies automated. Close other copies first. It requires deployment, all three structures and both Citadel and factory output on each side, capture, combat and a winner within 30 simulated minutes. The standard Armada test checks combat activity for all twelve classes. A short match can end before a fragile unit deals damage, which fails the coverage check even when a side wins. Run `./tests/skirmish.sh patrol` and `./tests/skirmish.sh legion` for the other openings. The default map is Needle Pass. Use `./tests/skirmish.sh armada caldera` to test Caldera Basin. The test tolerates Recoil's known headless groundFX atlas diagnostic. The graphical run is a separate check.
 - `./tests/macos-install.sh` checks the Mac installer on Linux with the real downloads and a local 7-Zip extractor. It needs `curl`, `shasum`, `tar`, `file` and a recent `7zz` or `7z`. It does not execute the Mac binaries.
-- `./tests/graphics.sh` runs the graphical Linux build in a private Xvfb display. Install Xvfb and xdotool and close any other game in this checkout first. At the default resolution it also raises terrain and builds and selects a factory. It checks the renderer, Unit Scale view, contour pass, three mesh tiers, launch and impact lighting, destruction, speed changes and clean exit. ImageMagick's `import` lets it save screenshots alongside the log under `.runtime/graphics.*`. Run `CALDERA_ROSTER=1 ./tests/graphics.sh` to also capture all twelve live machines from the deployment menu.
+- `./tests/graphics.sh` runs the graphical Linux build in a private Xvfb display. Install Xvfb and xdotool and close any other game in this checkout first. At the default resolution it also raises terrain and builds and selects a factory. It checks the renderer, Unit Scale view, contour pass, three mesh tiers, launch and impact lighting, destruction, speed changes and clean exit. ImageMagick's `import` lets it save screenshots alongside the log under `.runtime/graphics.*`. Run `CALDERA_TUTORIAL=1 ./tests/graphics.sh` at 1280 × 800 to play all ten tutorial steps before the normal skirmish. Run `CALDERA_ROSTER=1 ./tests/graphics.sh` to also capture all twelve live machines from the deployment menu.
 - `./tools/package.sh` creates and verifies `.runtime/CalderaCommand.zip` with Info-ZIP. It excludes engine binaries, caches, development tools and tests.
 - `games/CalderaCommand.sdd/LuaRules/Gadgets/strategy.lua` owns the simulation. `config.lua` and `units/fleet.lua` under the game directory contain costs, objectives and unit properties. `LuaUI/main.lua` owns the camera, overlays and input. `maps/Caldera.sdd` and `maps/NeedlePass.sdd` contain the SMF/SMT maps.
 

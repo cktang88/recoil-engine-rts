@@ -4,7 +4,7 @@
 local fx = {}
 local clear = "0 0 0 0"
 local white = "1 .99 .91 .06"
-local fire = "1 .86 .36 .09   1 .46 .07 .18   .9 .18 .032 .24   .28 .05 .012 .2   0 0 0 0"
+local fire = "1 1 .82 .04   1 .76 .34 .06   .98 .44 .086 .10   .87 .23 .035 .12   .43 .08 .012 .08   0 0 0 0"
 local smoke = ".12 .07 .04 .12   .26 .21 .18 .61   .20 .19 .18 .63   .12 .13 .14 .35   .061 .067 .073 .14   0 0 0 0"
 local dust = ".19 .14 .08 .12   .28 .23 .18 .37   .15 .14 .13 .21   0 0 0 0"
 local fragments = ".94 .43 .12 .42   .32 .16 .09 .94   .12 .105 .09 .98   .08 .079 .075 .89   0 0 0 0"
@@ -54,8 +54,11 @@ local function sparks(rgb,num,size,life,speed)
     emitrot=16, emitrotspread=85, gravity="0, -.16, 0", airdrag=.94,
   })
 end
-local function cloud(num,size,life,speed)
-  return particles("vortex",smoke,num,size,life,{
+-- Smoke inside a blast is backlit. Delay high opacity until the flame
+-- front has cleared so dark puffs cannot punch holes in the bright phase.
+local litSmoke=".61 .32 .09 .035   .57 .23 .048 .09   .37 .135 .031 .18   .24 .137 .085 .36   .17 .15 .136 .46   .084 .083 .081 .23   0 0 0 0"
+local function cloud(num,size,life,speed,ramp)
+  return particles("vortex",ramp or smoke,num,size,life,{
     particlesizespread=size*.6, particlelifespread=life*.3,
     particlespeed=speed, particlespeedspread=speed*.78, sizegrowth=size*.017,
     gravity=".018, .059, .009", airdrag=.89, emitrotspread=68,
@@ -92,14 +95,19 @@ fx.hit_citadel={
 
 -- A fast flash and expanding front give way to slower fragments, embers
 -- and buoyant smoke. Each additional burst has a new origin and spin.
-local function blast(rgb,radius)
+local function blast(rgb,radius,fatal)
   local power=radius/65
-  return {
-    flash=flash(rgb,.93*radius,5),
+  local life=fatal and 21 or 13
+  local burst={
+    -- A local white flash catches the silhouette, then the billowing
+    -- fire carries the light. No fullscreen exposure change.
+    flash=particles("aura","1 1 .93 .02   1 .96 .77 .04   1 .53 .14 .05   0 0 0 0",
+      1,radius*(fatal and 1.27 or .74),fatal and 6 or 4,{sizemod=.92}),
     front=pressure(rgb,radius,15),
-    plasma=particles("fireball",fire,4,15*power,12,{
-      particlesizespread=12*power, particlelifespread=6, sizegrowth=.92*power,
-      particlespeed=1.65*power, particlespeedspread=2.3*power, airdrag=.89,
+    plasma=particles("fireball",fire,4,(fatal and 26 or 19)*power,life,{
+      particlesizespread=13*power, particlelifespread=5, sizegrowth=.88*power,
+      particlespeed=1.85*power, particlespeedspread=2.6*power, airdrag=.91,
+      emitrot=33,emitrotspread=53,gravity="0, .068, 0",
     }),
     shards=particles("shard",fragments,7,3.3*power,18,{
       particlesizespread=3.1*power, particlelifespread=11,
@@ -115,8 +123,14 @@ local function blast(rgb,radius)
       particlelifespread=8, particlespeed=5*power, particlespeedspread=1.1*power,
       emitrot=76, emitrotspread=14, sizegrowth=.76*power, airdrag=.87,
     }),
-    smoke=cloud(4,13*power,39,1.94*power),
+    smoke=cloud(2,11*power,30,1.7*power,litSmoke),
   }
+  if fatal then
+    burst.ignition=flash({1,.85,.52},radius*1.52,5)
+    -- Offset the second wave so the fire rolls up through the smoke.
+    burst.roll=delayed(radius<50 and "flareup_small" or "flareup",1,6,"0, 7, 0")
+  end
+  return burst
 end
 fx.hit_bastion=blast(colors.bastion,49)
 fx.hit_lance=blast(colors.lance,74)
@@ -128,15 +142,27 @@ fx.aftershock={
     particlespeed=1.6, particlespeedspread=1.9, particlelifespread=7,
     sizegrowth=.8, airdrag=.88, emitrotspread=73,
   }),
-  soot=cloud(2,12,43,1.52),
+  soot=cloud(1,12,43,1.52,litSmoke),
 }
-fx.breakup=blast(colors.rupture,37)
-fx.catastrophe=blast(colors.rupture,122)
+local function flareup(k)
+  return {
+    tongues=particles("fireball",fire,3,23*k,20,{
+      particlesizespread=14*k,particlelifespread=9,particlespeed=2.3*k,
+      particlespeedspread=2*k,emitrot=24,emitrotspread=42,airdrag=.927,
+      sizegrowth=.74*k,gravity="0, .063, 0",
+    }),
+    coals=particles("aura","1 .65 .17 .015   .91 .22 .018 .04   0 0 0 0",1,57*k,24,
+      {sizegrowth=.48*k,particlespeed=.55,emitrotspread=15}),
+    column=cloud(2,18*k,48,1.8*k,litSmoke),
+  }
+end
+fx.flareup=flareup(1)
+fx.flareup_small=flareup(.58)
+fx.breakup=blast(colors.rupture,37,true)
+fx.catastrophe=blast(colors.rupture,122,true)
 fx.catastrophe.secondary=delayed("rupture",2,"2 i4","-26 r52, -21 r32, -26 r52")
-fx.catastrophe.column=cloud(6,32,80,2.7)
-fx.rupture=blast(colors.rupture,70)
+fx.rupture=blast(colors.rupture,70,true)
 fx.rupture.chain=delayed("aftershock",2,"3 i4","-15 r30, 2 r13, -15 r30")
-fx.rupture.column=cloud(3,22,66,2.8)
 -- The tower's core collapses a second time after the main hull ruptures.
 fx.meltdown={
   wave=pressure(colors.citadel,218,23),

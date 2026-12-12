@@ -45,6 +45,15 @@ end
 for _,death in pairs(deaths) do
     effect(death.explosiongenerator)
     sound(death.soundhit)
+    -- Destruction must read at two timescales. Check the handoff to
+    -- rising flame while the initial fire is still alive.
+    local burst=effects[death.explosiongenerator:match("^custom:(.+)$")]
+    local delay=burst.roll.properties.delay
+    local roll=effects[burst.roll.properties.explosiongenerator:match("^custom:(.+)$")]
+    assert(burst.flash.properties.particlelife<=delay and delay<burst.plasma.properties.particlelife)
+    assert(roll.tongues.properties.texture=="ionfireball")
+    assert(roll.column.properties.particlelife>roll.tongues.properties.particlelife)
+    assert(burst.flash.properties.particlesize>burst.plasma.properties.particlesize)
 end
 
 local roster={}
