@@ -14,9 +14,12 @@ from portraits import mesh, scene, camera, ROOT
 
 order = [
     ('mite', 'Raider'), ('wisp', 'Skirmisher'), ('mender', 'Repair drone'),
+    ('lynx', 'Raider mech'), ('locust', 'Shock spider'), ('jackal', 'Thermal car'),
+    ('pike', 'Pursuit tank'), ('skate', 'Missile hover'), ('warden', 'Flak carrier'),
     ('needle', 'Sharpshooter'), ('kiln', 'Riot walker'), ('lance', 'Siege crawler'),
     ('strider', 'Line mech'), ('arc', 'EMP gunship'), ('bastion', 'Assault walker'),
-    ('tempest', 'Barrage tank'), ('aegis', 'Defense radar'), ('titan', 'Breakthrough mech'),
+    ('anvil', 'Assault tank'), ('harrow', 'Riot spider'), ('osprey', 'Gunship'), ('breaker', 'Barrage gun'),
+    ('tempest', 'Rocket carrier'), ('aegis', 'Defense radar'), ('titan', 'Breakthrough mech'),
 ]
 items = []
 total = 0
@@ -34,7 +37,7 @@ for name, role in order:
     center = total+width/2
     items.append((obj,center,role))
     obj.location.x = center-(hi+lo)/2
-    if name == 'arc':
+    if name in ('arc','osprey'):
         obj.location.z = 31
     total += width
 
@@ -63,7 +66,7 @@ obj.rotation_euler=Vector((-.35,1,-.57)).to_track_quat('-Z','Y').to_euler()
 scene.world.color=(.12,.16,.19)
 scene.cycles.samples=24
 scene.cycles.use_denoising=False
-scene.render.resolution_x=3900
+scene.render.resolution_x=6600
 scene.render.resolution_y=round(196*scene.render.resolution_x/(total+25))
 scene.render.film_transparent=False
 scene.render.image_settings.color_mode='RGB'
@@ -112,7 +115,7 @@ def label(body,x,y,size,ink,align='CENTER'):
     tag.visible_glossy=False
 
 label('CALDERA COMMAND',-total/2,64,22,white,'LEFT')
-label('V A N G U A R D     /     1 2   C L A S S E S',-total/2+210,68,8.8,aqua,'LEFT')
+label('V A N G U A R D     /     2 2   C L A S S E S',-total/2+210,68,8.8,aqua,'LEFT')
 label('FLEET   AT   COMMON   SCALE',-total/2+210,57,7.5,white,'LEFT')
 for obj,center,role in items:
     label(obj.name.upper(),center-total/2,-73,10.8,white)

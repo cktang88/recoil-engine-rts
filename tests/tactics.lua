@@ -4,15 +4,17 @@ local root="games/CalderaCommand.sdd/"
 VFS={Include=function(path) return dofile(root..path) end}
 function lowerkeys(t) return t end
 local fleet=VFS.Include("units/fleet.lua")
-local units={"bastion","bastion","arc","arc","mite","mite","aegis","titan","needle"}
+local units={"bastion","bastion","arc","arc","mite","mite","aegis","titan","needle",
+             "warden","osprey","locust"}
 UnitDefs,WeaponDefs={},{}
 for i,name in ipairs(units) do
     local def=fleet[name]
     local w=def.weaponDefs and def.weaponDefs.emitter
     UnitDefs[i]={name=name,maxWeaponRange=w and w.range or 0,speed=def.speed,
+                 canFly=def.canFly,armorType=def.canFly and 1 or 0,
                  weapons=w and {{weaponDef=i}} or {}}
     if w then
-        WeaponDefs[i]={damages={[0]=w.damage.default},salvoSize=w.burst or 1,
+        WeaponDefs[i]={damages={[0]=w.damage.default,[1]=w.damage.airframe},salvoSize=w.burst or 1,
             salvoDelay=w.burstRate,paralyzer=w.paralyzer,type=w.weaponType}
     end
 end
@@ -108,6 +110,39 @@ assert(not update(needle) and not orders[9],"kite interrupted direct move")
 needle.mode,needle.manual=2,nil
 assert(update(needle) and orders[9][1]==CMD.MOVE and orders[9][2]<1000,"no reload step")
 print("Target priority, shielding, EMP, manual focus and skirmish limits passed")
+
+-- Aircraft priority wins even against a damaged, nearby ground target.
+-- Covered or obstructed aircraft release flak to other targets.
+t.volleys.reset()
+local warden=unit(10)
+enemies={5,11}
+hp[5]=15
+Spring.GetUnitWeaponState=function() return true,true,0,0 end
+update(warden)
+assert(warden.aim==11 and t.volleys.incoming(11)==324,"missed Osprey priority")
+blocked[11]=true
+update(warden)
+assert(warden.aim==5 and t.volleys.incoming(5)==81,"no flak fallback")
+blocked[11]=nil
+hp[11]=100
+t.volleys.reserve(1,11)
+update(warden)
+assert(warden.aim==5,"already covered aircraft attracted another salvo")
+t.volleys.reset()
+hp[5],hp[11]=nil,nil
+enemies={5}
+local locust=unit(12)
+update(locust)
+assert(locust.aim==5 and t.block(c,5) and not t.block(a,5),"Locust conflicts with Arc stun")
+local osprey=unit(11,1)
+blocked[5]=true
+local route=t.nav.position
+t.nav.position=function() error("aircraft attempted ground flank") end
+update(osprey)
+t.nav.position=route
+blocked[5]=nil
+t.volleys.reset()
+print("Warden aircraft priority, EMP overlap and gunship movement passed")
 
 -- Bound dense target scoring while rotating the sampled candidates.
 -- The nearest threat and previous aim have guaranteed slots in the scan.

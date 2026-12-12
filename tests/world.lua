@@ -15,6 +15,7 @@ UnitDefs={}
 for name,def in pairs(defs) do UnitDefs[name]={name=name,canFly=def.canFly} end
 Spring={
     GetUnitDefID=function(id) return units[id].name end,
+    GetUnitVelocity=function(id) return units[id].vx or 0,0,0 end,
     GetUnitRulesParam=function(id,k) return units[id][k] end,
     GetModOptions=function() return {} end,
     GetPlayerInfo=function(p) return "tester",true,false,p end,

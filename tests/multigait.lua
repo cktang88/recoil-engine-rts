@@ -16,14 +16,17 @@ local function check(kind,speed,n,height,y1,r1,y2,r2,front,rear)
     if n==4 and row==0 then row=-1 end
     local yaw=(i%2==0 and 1 or -1)*(math.pi/2-row*(row>0 and front or rear))
     local function point(y,r) return {offset={r*math.sin(yaw),y,r*math.cos(yaw)}} end
+    if kind=="locust" and row<0 then y1,r1,y2,r2=4.53,7.41,-10.42,6.71 end
     points['shin'..i]=point(y1,row==0 and 15 or r1)
     points['foot'..i]=point(y2,r2)
   end
   local thread,bob,step=nil,0,0
+  local braced=0
   local env=setmetatable({
     unitID=18, unitDefID=1, UnitDefs={{name=kind}}, script={},
     x_axis=1, y_axis=2, z_axis=3, piece=function(name) return name end,
     Spring={
+      GetUnitRulesParam=function() return braced end,
       GetUnitPieceMap=function() return {} end,
       GetUnitVelocity=function() return 0,0,step end,
       GetUnitPieceInfo=function(_,p) return assert(points[p]) end,
@@ -42,7 +45,8 @@ local function check(kind,speed,n,height,y1,r1,y2,r2,front,rear)
   env.script.Create()
   local prev,plants,lifts={},{},{}
   env.script.StartMoving()
-  for frame=1,310 do
+  for frame=1,kind=="harrow" and 340 or 310 do
+    braced=(frame>=311 and frame<=328) and 1 or 0
     if frame==301 then env.script.StopMoving() end
     step=frame>300 and 0 or frame>150 and speed/30 or speed/90
     local ok,err=coroutine.resume(thread)
@@ -67,7 +71,9 @@ local function check(kind,speed,n,height,y1,r1,y2,r2,front,rear)
         if h>.5 then lifts[i]=(lifts[i] or 0)+1 end
       end
       prev[i]=planted[i] and z or nil
-      if frame==310 then
+      if frame==326 then assert(math.abs(bob+3.6)<.001,"brace not lowered") end
+      if frame==340 then assert(math.abs(bob)<.001,"failed to rise") end
+      if frame>=310 then
         assert(planted[i] and math.abs(z-a[3]-b[3])<1e-5,"failed to settle")
         assert(plants[i]>20 and lifts[i]>30,"insufficient stance or swing")
       end
@@ -82,3 +88,5 @@ end
 check("mite",176,4,3.24,2.88,4.37,-6.12,3.13,.68,.82)
 check("kiln",78,4,6.79,3.66,11.84,-10.45,5.17,.67,.76)
 check("bastion",54,6,15.6,3,14,-18.6,4.1,.79,.79)
+check("harrow",45,4,9.3,5.27,14.15,-14.57,6.79,.89,.69)
+check("locust",111,4,5.89,6.19,6.32,-12.08,5.23,.62,.98)

@@ -6,8 +6,8 @@ mkdir -p .runtime
 formation=${1:-armada}
 case "$formation" in
     patrol) size=10 ;;
-    armada) size=12 ;;
-    legion) size=32 ;;
+    armada) size=22 ;;
+    legion) size=42 ;;
     *) echo "Choose patrol, armada or legion" >&2; exit 1 ;;
 esac
 log=$(mktemp "$PWD/.runtime/skirmish.XXXXXX")
@@ -17,7 +17,7 @@ grep -Fq "[Caldera Command], Deployed armies, $size, $size" "$log"
 grep -Fq '[Caldera Command], Relay,' "$log"
 # The full opening must exercise every combat and support class.
 if [[ $formation == armada ]]; then
-    for class in wisp strider bastion lance mite kiln needle arc mender aegis tempest titan; do
+    for class in wisp strider bastion lance mite kiln needle arc mender aegis tempest titan pike jackal lynx locust anvil harrow breaker warden skate osprey; do
         grep -Fq "[Caldera Command], Active, $class" "$log" || { echo "Inactive class $class"; exit 1; }
     done
 fi

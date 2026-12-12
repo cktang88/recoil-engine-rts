@@ -383,5 +383,5 @@ if __name__=='__main__':
     decor(False).save('basalt')
     # Each moving unit can also be regenerated independently.
     for name in ('factory', 'utilities', 'wisp', 'strider', 'bastion', 'lance', 'mite', 'kiln', 'needle', 'arc',
-          'mender', 'aegis', 'tempest', 'titan'):
+          'mender', 'aegis', 'tempest', 'titan', 'motorpool', 'tracked', 'outriders', 'hovercraft'):
         subprocess.run([sys.executable, str(Path(__file__).with_name(name+'.py'))], check=True)

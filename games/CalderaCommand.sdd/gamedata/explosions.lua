@@ -17,6 +17,9 @@ local colors = {
   rupture = {1, .32, .06},
   mite = {1,.89,.52}, kiln = {1,.19,.04}, needle = {.65,.86,1},
   arc = {.43,.67,1}, tempest = {1,.56,.13}, titan = {1,.52,.14},
+  pike = {.7,.92,1}, jackal = {1,.26,.05}, lynx = {1,.82,.52}, locust = {.42,.78,1},
+  anvil = {1,.49,.13}, harrow = {1,.59,.21}, breaker = {1,.67,.24},
+  warden = {1,.84,.52}, skate = {1,.56,.13}, osprey = {1,.68,.26},
 }
 local function stop(rgb,scale,alpha)
   return string.format("%.3f %.3f %.3f %.3f",rgb[1]*scale,rgb[2]*scale,rgb[3]*scale,alpha)
@@ -246,6 +249,36 @@ fx.muzzle_titan=muzzle(colors.titan,38,4)
 fx.muzzle_titan.gas=cloud(5,8,25,1.91)
 fx.hit_titan=blast(colors.titan,62)
 fx.trail_titan={ribbon=particles("aura",ion(colors.titan),1,9,4,{sizemod=.74})}
+-- Keep high-cadence bursts small enough to see through an entire salvo.
+fx.muzzle_lynx=muzzle(colors.lynx,8,2)
+fx.hit_lynx={arc=flash(colors.lynx,11,3),spray=sparks(colors.lynx,3,3,6,2.4)}
+fx.muzzle_osprey=muzzle(colors.osprey,13,2)
+fx.hit_osprey={arc=flash(colors.osprey,18,4),spray=sparks(colors.osprey,4,4,7,3.5)}
+fx.muzzle_pike=muzzle(colors.pike,13,3)
+fx.hit_pike={core=flash(colors.pike,19,4),spray=sparks(colors.pike,5,4,8,3.1)}
+fx.muzzle_jackal=muzzle(colors.jackal,14,3)
+fx.hit_jackal={arc=flash(colors.jackal,16,5),jet=sparks(colors.jackal,4,4,7,2),
+  heat=particles("fireball",fire,2,6,9,{sizegrowth=.51,particlespeed=1.24})}
+fx.muzzle_locust=muzzle(colors.locust,17,3)
+fx.hit_locust={core=flash(colors.locust,32,6),static=sparks(colors.locust,16,9,11,3.6),
+  shock=pressure(colors.locust,72,9)}
+-- Flak bursts leave a tight gray puff behind the streaks. No ground flash
+-- under a direct hit on an aircraft.
+fx.muzzle_warden=muzzle(colors.warden,14,2)
+fx.hit_warden={core=flash(colors.warden,21,5),spray=sparks(colors.warden,9,5,9,3.6),
+  puff=cloud(2,7,18,1.2)}
+fx.muzzle_anvil=muzzle(colors.anvil,31,4)
+fx.muzzle_anvil.gas=cloud(3,7,18,1.64)
+fx.hit_anvil=blast(colors.anvil,53)
+fx.muzzle_harrow=muzzle(colors.harrow,29,5)
+fx.muzzle_harrow.vapor=cloud(2,6,18,1.11)
+fx.hit_harrow=blast(colors.harrow,61)
+fx.muzzle_breaker=muzzle(colors.breaker,34,5)
+fx.muzzle_breaker.gas=cloud(2,8,19,1.72)
+fx.hit_breaker=blast(colors.breaker,48)
+fx.muzzle_skate=muzzle(colors.skate,17,4)
+fx.muzzle_skate.steam=cloud(2,6,16,1.45)
+fx.hit_skate=blast(colors.skate,33)
 -- Recoil matches environment flags by OR. Keep only one collision flag
 -- here so a ground strike throws dirt and a direct hit strips hot metal.
 local function onCollision(component,unit)

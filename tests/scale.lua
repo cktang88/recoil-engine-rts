@@ -7,7 +7,8 @@ local deployed,travelled,hits={},{},{[0]=0,[1]=0}
 local rows,cols=40,15
 local first,last=15,915
 local classes={"mite","wisp","strider","kiln","needle","bastion","lance","arc",
-               "mender","aegis","tempest","titan","mite","strider","wisp"}
+               "mender","aegis","tempest","titan","mite","strider","wisp",
+               "pike","jackal","lynx","locust","anvil","harrow","breaker","warden","skate","osprey"}
 
 function gadget:GameStart()
     -- A level staging field removes collisions with random scenery on spawn.

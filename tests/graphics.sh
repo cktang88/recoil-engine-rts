@@ -120,7 +120,7 @@ snapshot_graphics silhouettes
 if [[ ${CALDERA_ROSTER:-0} == 1 ]]; then
     # Number row opens a live machine from the overview, resetting the orbit.
     index=0
-    for key in 1 2 3 4 5 6 7 8 9 0 minus equal; do
+    for key in 1 2 3 4 5 6 7 8 9 0 minus equal shift+1 shift+2 shift+3 shift+4 shift+5 shift+6 shift+7 shift+8 shift+9 shift+0; do
         index=$((index+1))
         xdotool key "$key"
         sleep 3

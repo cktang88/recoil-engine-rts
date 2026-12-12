@@ -5,7 +5,7 @@ local muzzle = kind~="relay" and piece("muzzle")
 local turret = kind~="relay" and piece("turret")
 local pitch = kind~="relay" and piece("pitch")
 local legs = {}
-local n = ({strider=2,bastion=6,mite=4,kiln=4,titan=2})[kind] or 0
+local n = ({strider=2,bastion=6,mite=4,kiln=4,titan=2,lynx=2,harrow=4,locust=4})[kind] or 0
 for i=1,n do legs[i]={piece("thigh"..i),piece("shin"..i),piece("foot"..i)} end
 
 local ports={muzzle}
@@ -17,6 +17,7 @@ local walking = false
 -- The Titan has a rearward knee. Strider's knee bends the other way.
 local function biped()
   local heavy=kind=="titan"
+  local cadence=kind=="lynx" and 2 or 1
   local down1,z1,down2,z2=10.7,7.1,10.8,-9.18
   if heavy then down1,z1,down2,z2=21,-18,23,21 end
   local upper=math.sqrt(down1^2+z1^2)
@@ -36,7 +37,7 @@ local function biped()
     -- The deck settles as a foot lands. The planted sole stays level.
     local wave=math.sin(phase*2*math.pi)
     local rise=(wave*wave-.68)*weight*(heavy and 2.7 or 1.26)
-    Move(body,y_axis,rise,40)
+    Move(body,y_axis,rise,40*cadence)
     Turn(turret,z_axis,wave*weight*(heavy and .019 or .036),.84)
     for i,leg in ipairs(legs) do
       local p=(phase+(i-1)*.5)%1
@@ -53,9 +54,9 @@ local function biped()
       local a=math.atan2(z,down)+sign*math.acos(math.min(1,math.max(-1,cosA)))
       local b=math.atan2(z-upper*math.sin(a),down-upper*math.cos(a))
       local hip,ankle=rest1-a,rest2-b
-      Turn(leg[1],x_axis,hip,12)
-      Turn(leg[2],x_axis,ankle-hip,16)
-      Turn(leg[3],x_axis,-ankle+.14*lift*(1-2*s),14)
+      Turn(leg[1],x_axis,hip,12*cadence)
+      Turn(leg[2],x_axis,ankle-hip,16*cadence)
+      Turn(leg[3],x_axis,-ankle+.14*lift*(1-2*s),14*cadence)
     end
     Sleep(frames*33)
   end
@@ -72,10 +73,11 @@ local function hinge(part,heading,bend,from)
 end
 
 local function stride()
-  local travel=({mite=19,kiln=24,bastion=31})[kind]
-  local clearance=({mite=1.65,kiln=3.9,bastion=5.3})[kind]
+  local travel=({mite=19,kiln=24,bastion=31,harrow=29,locust=17})[kind]
+  local clearance=({mite=1.65,kiln=3.9,bastion=5.3,harrow=4.6,locust=2.4})[kind]
   local phase,weight=unitID%17/17,0
   local contact=.54
+  local fold=0
   for i,leg in ipairs(legs) do
     local x,y,z=unpack(Spring.GetUnitPieceInfo(unitID,leg[2]).offset)
     local u,v,w=unpack(Spring.GetUnitPieceInfo(unitID,leg[3]).offset)
@@ -95,9 +97,15 @@ local function stride()
     local step=math.sqrt(vx*vx+vz*vz)
     local previous=weight
     weight=math.max(0,math.min(1,weight+((walking and step>.03) and .22 or -.2)))
-    if previous>0 or weight>0 then
+    local before=fold
+    if kind=="harrow" then
+      local locked=Spring.GetUnitRulesParam(unitID,"braced")==1 and weight==0
+      fold=math.max(0,math.min(1,fold+(locked and .08 or -.14)))
+    end
+    if previous>0 or weight>0 or before~=fold then
       phase=(phase+step/travel)%1
-      local rise=(math.sin(2*math.pi*phase)^2-.5)*weight*clearance*.25
+      -- Lower the chassis while keeping all four contacts planted.
+      local rise=(math.sin(2*math.pi*phase)^2-.5)*weight*clearance*.25-3.6*fold
       Move(body,y_axis,rise,40)
       for _,leg in ipairs(legs) do
         local p=(phase+leg.phase)%1
@@ -120,7 +128,7 @@ local function stride()
         hinge(leg[3],leg.yaw,-ankle,yaw)
       end
     end
-    Sleep(weight>0 and 33 or 99)
+    Sleep((weight>0 or before~=fold) and 33 or 99)
   end
 end
 
@@ -154,13 +162,16 @@ local function float()
   end
 end
 
+-- Radius and wheel count are authored with each chassis.
+local wheels={aegis={6,9},tempest={6,9.7},needle={4,5.6,6.4},jackal={4,5},warden={8,6.1}}
 local function roll()
+  local spec=wheels[kind]
   while true do
     local vx,_,vz=Spring.GetUnitVelocity(unitID)
     local speed=math.sqrt(vx*vx+vz*vz)*30
     local dx,_,dz=Spring.GetUnitDirection(unitID)
-    for i=1,((kind=="aegis" or kind=="tempest") and 6 or 4) do
-      local radius=kind=="tempest" and 9.7 or kind=="aegis" and 9 or i<=2 and 5.6 or 6.4
+    for i=1,spec[1] do
+      local radius=i>2 and spec[3] or spec[2]
       Spin(piece("wheel"..i),x_axis,(vx*dx+vz*dz<0 and -speed or speed)/radius,40)
     end
     Sleep(walking and 100 or 220)
@@ -198,7 +209,12 @@ function script.Create()
     Spin(piece("halo"),y_axis,.82)
     StartThread(roll)
   elseif kind=="arc" then Spin(piece("coil"),y_axis,1.8)
-  elseif kind=="needle" or kind=="tempest" then StartThread(roll)
+  elseif kind=="skate" or kind=="osprey" then
+    local rpm=kind=="skate" and 13.2 or 8.6
+    Spin(piece("fan1"),y_axis,rpm)
+    Spin(piece("fan2"),y_axis,-rpm)
+    if kind=="skate" then StartThread(float) end
+  elseif wheels[kind] then StartThread(roll)
   elseif n==2 then StartThread(biped)
   elseif n>2 then StartThread(stride)
   end
@@ -208,7 +224,7 @@ function script.StopMoving() walking=false end
 function script.AimFromWeapon1() return pitch or muzzle end
 function script.QueryWeapon1() return ports[port] end
 -- A new aim request cancels both the previous slew and its idle return.
-local slew=kind=="titan" and 1.9 or kind=="bastion" and 3 or 6
+local slew=({titan=1.9,bastion=3,breaker=1.8,anvil=2.65,harrow=2.75,warden=8})[kind] or 6
 -- Yaw each outboard assembly around its own shoulder. The shared pitch
 -- pivot aims between them. Keep the travel inside the mechanical stops.
 local function converge(distance,angle)
@@ -252,7 +268,8 @@ end
 -- Slide the firing tube along its local axis. The marker travels with
 -- the lip. Each slide can finish returning while its partner fires.
 local stroke=({titan=5.5,lance=5,bastion=3.4,citadel=1.5,
-  strider=1.6,kiln=.9,mite=.7,arc=.9,tempest=.45,wisp=.55,needle=.8})[kind]
+  strider=1.6,kiln=.9,mite=.7,arc=.9,tempest=.45,wisp=.55,needle=.8,
+  pike=1,jackal=.7,lynx=.8,locust=.9,anvil=4,harrow=3.5,breaker=6,warden=1.5,skate=.6,osprey=1.4})[kind]
 local function kick(index)
   local channel=index==2 and slides[2] and 4 or 2
   Signal(channel)
@@ -274,7 +291,8 @@ end
 function script.Shot1()
   port=port%#ports+1
   EmitSfx(script.QueryWeapon1(),1024)
-  if kind=="titan" or kind=="lance" or kind=="bastion" then EmitSfx(body,1025) end
+  if kind=="titan" or kind=="lance" or kind=="bastion" or
+      kind=="anvil" or kind=="harrow" or kind=="breaker" then EmitSfx(body,1025) end
   if pitch and stroke then StartThread(kick,port) end
 end
 function script.Killed()

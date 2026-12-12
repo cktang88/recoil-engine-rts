@@ -54,4 +54,5 @@ local function check(kind, speed, down1, z1, down2, z2)
 end
 
 check("titan",42,21,-18,23,21)
+check("lynx",152,10.7,7.1,10.8,-9.18)
 check("strider",90,10.7,7.1,10.8,-9.18)

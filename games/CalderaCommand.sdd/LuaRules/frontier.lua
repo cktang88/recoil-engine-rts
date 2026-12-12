@@ -81,7 +81,7 @@ function F.check(team,kind,x,z,pads)
     local supplied=false
     for _,id in ipairs(S.GetUnitsInCylinder(x,z,F.reach)) do
         local def=UnitDefs[S.GetUnitDefID(id)]
-        if def and not def.canFly and def.name~="arc" then
+        if def and not def.canFly and not (cfg.roster[def.name] and cfg.roster[def.name].air) then
             local ally=S.GetUnitTeam(id)==team
             local a,_,b=S.GetUnitPosition(id)
             local d=(x-a)^2+(z-b)^2
@@ -150,7 +150,8 @@ end
 
 function F.deploy(t,count,recruit,pads)
     local roster={"strider","wisp","bastion","mite","needle","strider","kiln","lance",
-        "mite","mender","wisp","aegis","tempest","bastion","arc","strider","titan"}
+        "mite","mender","wisp","aegis","tempest","bastion","arc","strider","titan",
+        "pike","jackal","lynx","locust","anvil","harrow","breaker","warden","skate","osprey"}
     local hx,hz=unpack(cfg.bases[t.team])
     local facing=1-2*t.team
     local function place(dx,dz)
@@ -158,7 +159,7 @@ function F.deploy(t,count,recruit,pads)
         if not flat(x,z,38) then return end
         local name=roster[t.serial%#roster+1]
         local r=cfg.roster[name].radius
-        if S.TestMoveOrder and name~="arc" and
+        if S.TestMoveOrder and not cfg.roster[name].air and
             not S.TestMoveOrder(F.def(name),x,S.GetGroundHeight(x,z),z,0,0,0,true,true,false) then return end
         for _,p in ipairs(pads) do
             if (x-p.x)^2+(z-p.z)^2<(r+95)^2 then return end

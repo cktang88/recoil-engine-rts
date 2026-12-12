@@ -120,7 +120,9 @@ lamp((-2,6,.9),(1.,.6,.33),1.6,3)
 if __name__=='__main__':
     requested=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for name in requested or ('wisp', 'strider', 'bastion', 'lance', 'mite', 'kiln', 'needle', 'arc',
-              'mender', 'aegis', 'tempest', 'titan', 'extractor', 'generator', 'factory'):
+              'mender', 'aegis', 'tempest', 'titan',
+              'pike', 'jackal', 'lynx', 'locust', 'anvil', 'harrow', 'breaker', 'warden', 'skate', 'osprey',
+              'extractor', 'generator', 'factory'):
         obj,verts=mesh(name)
         scene.collection.objects.link(obj)
         direction=Vector((.96,-1.38,.59 if name=='strider' else .86))

@@ -8,7 +8,8 @@ import numpy as np
 
 MODELS = Path(__file__).resolve().parents[1] / 'games/CalderaCommand.sdd/objects3d'
 MOBILE = ('wisp', 'strider', 'bastion', 'lance', 'mite', 'kiln', 'needle', 'arc',
-          'mender', 'aegis', 'tempest', 'titan')
+          'mender', 'aegis', 'tempest', 'titan',
+          'pike', 'jackal', 'lynx', 'locust', 'anvil', 'harrow', 'breaker', 'warden', 'skate', 'osprey')
 
 
 class Geometry(unittest.TestCase):
@@ -39,7 +40,7 @@ class Geometry(unittest.TestCase):
 
     def test_script_rigs(self):
         """The unit script requires the same named pivots at every distance."""
-        legs = dict(strider=2, bastion=6, titan=2, mite=4, kiln=4)
+        legs = dict(strider=2, bastion=6, titan=2, mite=4, kiln=4, lynx=2, locust=4, harrow=4)
         extras = {
             'wisp': ('fan1', 'fan2', 'pod1', 'pod2'),
             'mender': ('gyro', 'arm1', 'arm2'),
@@ -47,6 +48,9 @@ class Geometry(unittest.TestCase):
             'tempest': tuple(f'wheel{i}' for i in range(1, 7)),
             'needle': tuple(f'wheel{i}' for i in range(1, 5)),
             'arc': ('coil',),
+            'warden': tuple(f'wheel{i}' for i in range(1, 9)),
+            'jackal': tuple(f'wheel{i}' for i in range(1, 5)),
+            'skate': ('fan1','fan2'), 'osprey': ('fan1','fan2'),
         }
         for model in MOBILE:
             with self.subTest(model=model):
@@ -87,6 +91,9 @@ class Geometry(unittest.TestCase):
         slides = {'titan': (5.5, ('port', 'starboard')),
                   'bastion': (3.4, ('starboard', 'port')),
                   'lance': (5, ('pitch',)), 'citadel': (1.5, ('pitch',))}
+        for unit, stroke in dict(pike=1, jackal=.7, lynx=.8, locust=.9, anvil=4, harrow=3.5,
+                                 breaker=6, warden=1.5, skate=.6, osprey=1.4).items():
+            slides[unit] = (stroke, ('pitch',))
         counts = dict(wisp=2, strider=2, bastion=2, kiln=2, tempest=12, titan=2)
         for model in MOBILE + ('citadel',):
             if model in ('mender', 'aegis'):

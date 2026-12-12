@@ -9,7 +9,8 @@ local heavyRound={life=4,width=3.4}
 local types={}
 for name,profile in pairs({tempest=tempest,lance=lance,titan=titan,
     mite=lightRound,wisp=lightRound,strider=burstRound,citadel=burstRound,
-    bastion=heavyRound,kiln=heavyRound}) do
+    bastion=heavyRound,kiln=heavyRound,skate=tempest,breaker=lance,harrow=lance,
+    anvil=heavyRound,warden=burstRound,lynx=lightRound,osprey=burstRound,jackal=lightRound}) do
   types[UnitDefNames[name].weapons[1].weaponDef]=profile
 end
 

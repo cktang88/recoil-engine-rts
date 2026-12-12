@@ -7,7 +7,12 @@ local rigs, frame, time, jetCount, lastPlaying = {}, 0, 0, 0
 local ground = S.GetGroundHeight
 local height = {wisp=14, strider=38, bastion=36, lance=21, citadel=98,
                 factory=60,generator=58,extractor=50,
-                mite=8,kiln=22,needle=18,arc=11,mender=20,aegis=37,tempest=33,titan=87}
+                mite=8,kiln=22,needle=18,arc=11,mender=20,aegis=37,tempest=33,titan=87,
+                pike=13,jackal=14,lynx=29,locust=16,anvil=25,harrow=31,
+                breaker=31,warden=26,skate=14,osprey=21}
+local wheelbase={lance=14.4,tempest=23,aegis=23,needle=13,pike=10,jackal=10.1,
+                 anvil=19.6,breaker=25,warden=14.65}
+local trackWidth={pike=5.8,anvil=11,breaker=14,jackal=4.8,warden=5.6,needle=5.6,tempest=9}
 local maxDistance = 2700
 local hidden=false
 local function clamp(v) return math.max(0, math.min(1,v)) end
@@ -49,10 +54,10 @@ local function corner(t,i,x,z)
   t[i],t[i+1],t[i+2]=x,ground(x,z)+.46,z
 end
 
-local function tread(x,z,fx,fz,opacity,offset)
+local function tread(x,z,fx,fz,opacity,offset,halfWidth)
   for s=-1,1,2 do
     local tx,tz=x+s*fz*offset,z-s*fx*offset
-    local a,b,c,d=fx*6.25,fz*6.25,fz*5.25,-fx*5.25
+    local a,b,c,d=fx*6.25,fz*6.25,fz*halfWidth,-fx*halfWidth
     local t=reserve(tracks,520,8.5)
     t.alpha=.48*opacity
     corner(t,1,tx-a-c,tz-b-d)
@@ -63,7 +68,7 @@ local function tread(x,z,fx,fz,opacity,offset)
   end
 end
 
-local function driveTracks(unit,x,z,fx,fz,opacity,offset)
+local function driveTracks(unit,x,z,fx,fz,opacity,offset,halfWidth)
   x,z=x-15*fx,z-15*fz
   local dx,dz=x-(unit.tx or x),z-(unit.tz or z)
   local gap=math.sqrt(dx*dx+dz*dz)
@@ -72,7 +77,7 @@ local function driveTracks(unit,x,z,fx,fz,opacity,offset)
   else
     while gap>=12 do
       unit.tx,unit.tz=unit.tx+dx*12/gap,unit.tz+dz*12/gap
-      tread(unit.tx,unit.tz,fx,fz,opacity,offset)
+      tread(unit.tx,unit.tz,fx,fz,opacity,offset,halfWidth)
       dx,dz=x-unit.tx,z-unit.tz
       gap=gap-12
     end
@@ -82,7 +87,7 @@ end
 -- Use animated piece positions to detect contact, not the visual frame rate.
 -- A descending ankle releases a puff once per swing as it reaches the floor.
 local function step(id,unit,rig,kind,opacity)
-  local heavy=kind=="bastion" or kind=="titan"
+  local heavy=kind=="bastion" or kind=="titan" or kind=="harrow"
   for i=1,6 do
     local index=rig["foot"..i]
     if index then
@@ -157,9 +162,9 @@ local function sample(id,cx,cy,cz,large)
   if kind=="wisp" then
     if not large or distance<=820 then wisp(id,rigs[def],x,y,z,clamp(speed/120),opacity) end
   elseif speed>3 then
-    if kind=="lance" or kind=="tempest" or kind=="aegis" or kind=="needle" then
+    if wheelbase[kind] then
       local fx,_,fz=S.GetUnitDirection(id)
-      driveTracks(unit,x,z,fx,fz,opacity,(kind=="tempest" or kind=="aegis") and 23 or kind=="needle" and 13 or 14.4)
+      driveTracks(unit,x,z,fx,fz,opacity,wheelbase[kind],(trackWidth[kind] or 10.5)*.5)
     elseif rigs[def].foot1 then
       step(id,unit,rigs[def],kind,opacity)
     end

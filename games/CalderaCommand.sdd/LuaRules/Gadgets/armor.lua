@@ -13,7 +13,7 @@ function gadget:Initialize()
   shader=gl.CreateShader({
     vertex=VFS.LoadFile("shaders/armor.vert"),
     fragment=VFS.LoadFile("shaders/armor.frag"),
-    uniformInt={hull=0,finish=1,field=2},
+    uniformInt={hull=0,finish=1,field=2,integratedBRDF=3},
   })
   if not shader then Spring.Echo("Caldera Command: native shading fallback",gl.GetShaderLog()) return end
   invView=gl.GetUniformLocation(shader,"invView")
@@ -117,6 +117,7 @@ function gadget:DrawWorldPreUnit()
   gl.Texture(0,"unittextures/hull.png")
   gl.Texture(1,"unittextures/finish.png")
   gl.Texture(2,"unittextures/field.png")
+  gl.Texture(3,"unittextures/brdf_0.png")
   local cx,cy,cz=Spring.GetCameraPosition()
   gl.Uniform("cameraPos",cx,cy,cz)
   gl.Uniform("seconds",Spring.GetGameFrame()/30)
@@ -142,6 +143,7 @@ function gadget:DrawWorldPreUnit()
     previous[id]=level
     draw(id,level,rig)
   end
+  gl.Texture(3,false)
   gl.Texture(2,false)
   gl.Texture(1,false)
   gl.Texture(0,false)

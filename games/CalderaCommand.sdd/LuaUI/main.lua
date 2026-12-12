@@ -87,6 +87,9 @@ local overview,zoom=false,1
 local function inspect(index)
   preview,orbit,zoom,overview=index,0,1,false
 end
+local function stepPreview(delta)
+  inspect((preview-1+delta)%#units+1)
+end
 local function compare()
   overview,orbit,zoom=not overview,0,1
 end
@@ -157,9 +160,42 @@ local function send(msg)
   S.SendLuaRulesMsg(msg)
 end
 local function clamp(x,a,b) return math.max(a,math.min(x,b)) end
-local function camera(x,z,d,pitch,angle,delay,fov)
-  S.SetCameraState({mode=2,px=x,py=S.GetGroundHeight(x,z),pz=z,
+local function camera(x,z,d,pitch,angle,delay,fov,ground)
+  S.SetCameraState({mode=2,px=x,py=ground or S.GetGroundHeight(x,z),pz=z,
                     rx=pitch,ry=angle,rz=0,dist=d,fov=fov or 45},delay or 0)
+end
+-- Fit both rows of deployment pads, including those behind the Citadel.
+-- Camera distance is the most restrictive edge of the projected hulls.
+-- Keep manual zoom independent so rotating never resets a close inspection.
+local function scaleCamera()
+  local pitch,a=2.64,-math.pi*.5+orbit
+  local sa,ca=math.sin(a),math.cos(a)
+  local sp,cp=math.sin(pitch),math.cos(pitch)
+  local focal=H*.5/math.tan(math.rad(22.5))
+  local fx,fy=focal/(W*.5-24),focal/(H*.5-90)
+  local x1,x2,z1,z2=homeX,homeX,homeZ,homeZ
+  for i,f in ipairs(fleet) do
+    local r=cfg.roster[units[i]].radius
+    x1,x2=math.min(x1,f[1]-r),math.max(x2,f[1]+r)
+    z1,z2=math.min(z1,f[2]-r),math.max(z2,f[2]+r)
+  end
+  local x,z=(x1+x2)/2,(z1+z2)/2
+  local y=S.GetGroundHeight(x,z)
+  local distance=1
+  for i,f in ipairs(fleet) do
+    local spec=cfg.roster[units[i]]
+    local dx,dz=f[1]-x,f[2]-z
+    local dy=S.GetGroundHeight(f[1],f[2])+spec.height*.5-y
+    local along=sa*dx-ca*dz
+    local lateral=math.abs(ca*dx+sa*dz)
+    local vertical=math.abs(sp*dy-cp*along)
+    local depth=sp*along+cp*dy
+    local radius=math.sqrt(spec.radius^2+(spec.height*.5)^2)
+    distance=math.max(distance,
+      fx*lateral+radius*math.sqrt(1+fx*fx)-depth,
+      fy*vertical+radius*math.sqrt(1+fy*fy)-depth)
+  end
+  camera(x,z,distance*zoom,pitch,a)
 end
 local function pan(delay)
   cam.x=clamp(cam.x,30,mapX-30)
@@ -439,8 +475,7 @@ function Update(dt)
     if overview then
       -- Look across the real starting pads. All units share a single camera
       -- projection and use exactly the same distance meshes as in battle.
-      local fit=math.max(1,1.6*vsy/vsx)
-      camera(homeX+206,homeZ-60,964*fit*zoom,2.64,-1.57+orbit)
+      scaleCamera()
       return
     end
     local f=fleet[preview]
@@ -451,7 +486,8 @@ function Update(dt)
     local lateral=clean and 0 or distance*math.min(.30,.128*vsx/vsy)
     local x=f[1]+along*math.sin(a)-lateral*math.cos(a)
     local z=f[2]-along*math.cos(a)-lateral*math.sin(a)
-    camera(x,z,distance+math.sqrt(f[3]^2+along^2),pitch,a)
+    -- The lateral offset can land on a slope. Always frame the actual pad.
+    camera(x,z,distance+math.sqrt(f[3]^2+along^2),pitch,a,nil,nil,S.GetGroundHeight(f[1],f[2]))
     return
   end
   if winner>=0 or paused then return end
@@ -625,7 +661,7 @@ local function opening()
   if overview then
     panel(24,H-86,310,62)
     text("DEPLOYMENT    /    UNIT SCALE",40,H-44,20,bright)
-    text("12 classes     /     Live field view",40,H-67,16,cyan)
+    text(#units.." classes     /     Live field view",40,H-67,16,cyan)
     button(W-186,H-70,162,46,"BACK     /     G",compare)
     local i=underCursor()
     scaleLabels(i)
@@ -663,7 +699,7 @@ local function opening()
   text("CHANGE MAP   >",x+388,y+21,16,switch and bright or dim,"r")
   text(chooseFrontier and "Mine alloy. Place factories. Expand." or "Hold three relays to score. Reach 480 points",x,y-26,23,bright,nil,true)
   text(chooseFrontier and "Destroy their Citadel. Up to 600 per side." or "or destroy the enemy Citadel.",x,y-54,23,bright,nil,true)
-  local sizes=chooseFrontier and {12,120,500} or {10,12,32}
+  local sizes=chooseFrontier and {#units,120,500} or {10,#units,42}
   for i,option in ipairs(chooseFrontier and {"armada","corps","army"} or {"patrol","armada","legion"}) do
     local label=option:upper().."   /   "..sizes[i]
     button(x+(i-1)*136,y-105,130,34,label,function() formation=option sound("click") end,formation==option)
@@ -686,18 +722,41 @@ local function opening()
   button(x+263,43,139,38,"UNIT SCALE   G",compare)
   local sx=W*.73-309
   local r=cfg.roster[units[preview]]
-  panel(sx,24,618,119)
-  text(names[preview],sx+13,120,23,bright)
-  text((r.size.."   /   "..r.role):upper(),sx+124,120,17,cyan)
-  text(string.format("%02d    /    %02d",preview,#units),sx+603,120,17,dim,"r")
-  text(r.tactic,sx+13,96,17,bright,nil,true)
-  text(cfg.cost[units[preview]].." ALLOY    /    "..unitTime(r,chooseFrontier).."s",sx+603,96,16,dim,"r")
+  panel(sx,24,618,169)
+  text(names[preview],sx+13,170,23,bright)
+  text((r.size.."   /   "..r.role):upper(),sx+124,170,17,cyan)
+  text(string.format("%02d    /    %02d",preview,#units),sx+603,170,17,dim,"r")
+  text(r.tactic,sx+13,146,math.min(17,444/regular:GetTextWidth(r.tactic)),bright,nil,true)
+  text(cfg.cost[units[preview]].." ALLOY    /    "..unitTime(r,chooseFrontier).."s",sx+603,146,16,dim,"r")
+  -- The upper row follows the original 1 through = shortcuts. Shift with
+  -- the same number row selects machines on the lower row.
+  local hover
   for i,u in ipairs(units) do
-    local a=sx+10+(i-1)*50
-    local hot=hit(a,32,48,47,function() inspect(i) sound("click") end)
+    local slot=(i-1)%12+1
+    local a,b=sx+10+(slot-1)*50,i<=12 and 82 or 32
+    local hot=hit(a,b,48,47,function() inspect(i) sound("click") end)
+    box(a,b,48,47,(hot or preview==i) and steel or ink)
+    image(u..".png",a+1,b+1,46,46)
+    if preview==i then box(a,b,48,3,cyan) end
+    if hot then
+      local key=slot<=10 and tostring(slot%10) or slot==11 and "-" or "="
+      hover=names[i].."    /    "..(i>12 and "SHIFT + " or "")..key
+    end
+  end
+  for delta=-1,1,2 do
+    local a=sx+535+delta*25
+    local hot=hit(a,32,48,47,function() stepPreview(delta) sound("click") end)
     box(a,32,48,47,hot and steel or ink)
-    image(u..".png",a+1,33,46,46)
-    if preview==i then box(a,32,48,2,cyan) end
+    for side=-1,1,2 do
+      line(a+24-delta*4,55+side*8,a+24+delta*4,55,hot and bright or cyan,1,2)
+    end
+    if hot then hover=delta<0 and "PREVIOUS    /    LEFT ARROW" or "NEXT    /    RIGHT ARROW" end
+  end
+  if hover then
+    local width=bold:GetTextWidth(hover)*16+24
+    local left=clamp(mx-width/2,sx,sx+618-width)
+    box(left,198,width,30,BG,.95)
+    text(hover,left+width/2,213,16,cyan,"c")
   end
 end
 
@@ -716,7 +775,7 @@ local function guide()
     {"POWER","Add generators to prevent slowdowns on a full grid."},
     {"FACTORIES","Click a factory to manage its queue, plan and rally."},
     {"TERRAIN","Click near allies to dig or raise land. Drag to ramp."},
-    {"B   /   RIGHT CLICK","Cycle build tabs. Right-click a card to select its class."},
+    {"B   /   SHIFT + B","Cycle build tabs. Right-click a card to select its class."},
     {"1  2  3  4  5","Secure territory, guard, strike, recall or hold position."},
     {"AUTONOMY","Orders affect the whole fleet unless you select a squad."},
     {"REPAIRS","Damaged units fall back below 28% and return at 95%."},
@@ -1028,11 +1087,24 @@ local function controls()
   w=W-x-18
   productionBar(x,w)
   panel(x,18,w,213)
-  local tab=(w-22)/#cfg.pages
+  -- Allocate tab widths by label to keep longer names legible on 1280px displays.
+  local tabWidths,total={},0
   for i,group in ipairs(cfg.pages) do
-    if i==1 and page~=1 then lesson.target("wisp",x+14,189,tab-6,32) end
-    button(x+14+tab*(i-1),189,tab-6,32,group:upper(),function() page=i sound("click") end,
-      page==i,"Show "..group:lower().."    /    B to cycle")
+    tabWidths[i]=bold:GetTextWidth(group:upper())
+    total=total+tabWidths[i]
+  end
+  local tabSize=math.min(18,(w-22-18*#cfg.pages)/total)
+  local pad=(w-22-total*tabSize)/#cfg.pages
+  local tx=x+14
+  for i,group in ipairs(cfg.pages) do
+    local span=tabWidths[i]*tabSize+pad
+    if i==1 and page~=1 then lesson.target("wisp",tx,189,span-6,32) end
+    local hot=hit(tx,189,span-6,32,function() page=i sound("click") end,
+      "Show "..group:lower().."    /    B to cycle    /    Shift + B to go back")
+    box(tx,189,span-6,32,page==i and cyan or hot and steel or ink)
+    if hot then box(tx,189,span-6,2,bright) end
+    text(group:upper(),tx+(span-6)/2,205,tabSize,page==i and BG or hot and bright or dim,"c")
+    tx=tx+span
   end
   button(x+14,151,118,30,cfg.plans[production("plan",1)][1]:upper(),function()
         local _,ctrl=S.GetModKeyState()
@@ -1051,9 +1123,11 @@ local function controls()
     text(names[q]:sub(1,2),a+13,166,15,bright,"c")
     if i==1 then box(a,152,27*production("progress"),3,cyan) end
   end
-  local stride=(w-22)/4
-  for slot=1,4 do
-    local i=(page-1)*4+slot
+  local start=(page-1)*4
+  local count=math.min(4,#units-start)
+  local stride=(w-22)/count
+  for slot=1,count do
+    local i=start+slot
     local u=units[i]
     local px=x+14+(slot-1)*stride
     local byType=S.GetTeamUnitsByDefs(0,UnitDefNames[u].id)
@@ -1067,7 +1141,17 @@ local function controls()
     box(px,32,stride-6,109,hot and steel or ink)
     local price=cfg.cost[u]
     local cx=px+(stride-6)/2
-    image(u..".png",cx-46,54,92,92)
+    if stride>=252 then
+      local role=cfg.roster[u]
+      local def=UnitDefNames[u]
+      local title=role.role:upper()
+      image(u..".png",px+5,54,92,92)
+      text(title,px+101,121,math.min(18,(stride-119)/bold:GetTextWidth(title)),cyan)
+      text(def.health.." HP",px+101,98,16,bright)
+      text(unitTime(role,frontier).."s   /   BUILD",px+101,76,16,dim)
+    else
+      image(u..".png",cx-46,54,92,92)
+    end
     if #byType>0 then
       box(px,119,22,22,BG,.82)
       text(#byType,px+11,130,16,cyan,"c")
@@ -1082,30 +1166,39 @@ end
 -- The full-map view leaves a gutter beside each flank. Its class key
 -- doubles as a selector for friendly classes across all production tabs.
 local function classKey(side)
-  local w=212
-  local h=68+#units*27
-  local y=(H+190-h)*.5
-  local x=side==0 and 32 or W-32-w
+  -- Two columns on wide displays. Tall windows have room for a single
+  -- column and need more horizontal space for the map and its markers.
+  local gutter=(W-H+410)/2
+  local cols=gutter>=370 and 2 or 1
+  local rows=math.ceil(#units/cols)
+  local step=math.min(27,math.floor((H-508)/rows))
+  local w=cols==2 and math.min(332,gutter-80) or 212
+  local h=68+rows*step
+  local y=(H+134-h)*.5
+  local x=side==0 and 24 or W-24-w
   local c=palette[side]
   panel(x,y,w,h)
   box(x,y+h-3,w,3,c)
   text(side==0 and "VANGUARD" or "SOVEREIGN",x+14,y+h-23,21,c)
   text(rule("count"..side),x+w-14,y+h-23,21,bright,"r")
+  local width=(w-14)/cols
+  if cols==2 then box(x+w/2,y+29,1,h-70,steel) end
   for i,name in ipairs(units) do
     local ids=strategic.class(side,name)
     local n=ids and #ids or 0
-    local cy=y+h-29-i*27
-    if n>0 and side==0 and not placement and hit(x+7,cy-13,w-14,26,function()
+    local left=x+7+math.floor((i-1)/rows)*width
+    local cy=y+h-40-((i-1)%rows+.5)*step
+    if n>0 and side==0 and not placement and hit(left,cy-step*.5,width-1,step-1,function()
       local _,_,_,shift=S.GetModKeyState()
       selectUnits(ids,shift)
       sound("click")
-    end,"Select all "..name:upper().." units   /   Shift to add") then
-      box(x+7,cy-13,w-14,26,steel)
+    end,"Select all "..names[i].." units   /   Shift to add") then
+      box(left,cy-step*.5,width-1,step-1,steel)
     end
     color(n>0 and c or dim,n>0 and 1 or .46)
-    gl.BeginEnd(GL.QUADS,strategic.glyph,name,x+23,cy)
-    text(names[i],x+43,cy,17,n>0 and bright or dim)
-    text(n,x+w-14,cy,18,n>0 and c or dim,"r")
+    gl.BeginEnd(GL.QUADS,strategic.glyph,name,left+16,cy)
+    text(names[i],left+32,cy,17,n>0 and bright or dim)
+    text(n,left+width-7,cy,18,n>0 and c or dim,"r")
   end
   text(side==0 and "CLICK CLASS TO SELECT" or "TAB TO RETURN",x+14,y+14,14,dim)
 end
@@ -1145,6 +1238,8 @@ local function overhead()
           box(px-5,py,10,2,c,.94)
         end
         if S.GetUnitIsStunned(id) then text("EMP",px,py+11,15,gold,"c")
+        elseif name=="harrow" and selected[id] and S.GetUnitRulesParam(id,"braced")==1 then
+          text("BRACED",px,py+11,14,cyan,"c")
         elseif S.GetUnitRulesParam(id,"repairing")==1 then text("+",px,py+11,17,gold,"c") end
         local intercept=S.GetUnitRulesParam(id,"shieldFlash")
         if intercept and S.GetGameFrame()-intercept<18 then text("DEF",px,py+11,14,c,"c") end
@@ -1499,9 +1594,13 @@ function KeyPress(key,mods,repeating)
       return true
     end
     local slot=key>=49 and key<=57 and key-48 or ({[48]=10,[45]=11,[61]=12})[key]
-    if slot then inspect(slot) return true end
+    if slot then
+      if mods.shift then slot=slot+12 end
+      if slot<=#units then inspect(slot) end
+      return true
+    end
     if key==276 or key==275 then
-      inspect((preview-1+(key==276 and -1 or 1))%#units+1)
+      stepPreview(key==276 and -1 or 1)
       return true
     end
     if key==13 and not repeating then deploy() end
@@ -1514,7 +1613,7 @@ function KeyPress(key,mods,repeating)
   end
   if clean and key>=49 and key<=57 then return true end
   if key==98 and not repeating then
-    page=page%#cfg.pages+1
+    page=(page-1+(mods.shift and -1 or 1))%#cfg.pages+1
     sound("click")
   elseif key>=49 and key<=53 then
     if not repeating then order(key-48) end

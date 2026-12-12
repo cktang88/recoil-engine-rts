@@ -44,7 +44,7 @@ end
 -- A line preserves lateral ordering even if the player clicked in reverse.
 -- Duplicate, foreign and nonmobile IDs must not consume formation slots.
 deploy("patrol",10)
-deploy("armada",12)
+deploy("armada",22)
 local left,mid,right=unit("bastion"),unit("strider"),unit("mite")
 local enemy=unit("mite",1)
 assert(left.x<mid.x and mid.x<right.x)
@@ -78,7 +78,7 @@ send("defend")
 assert(rules.doctrine==2)
 send("production 0 train mite")
 tick(2)
-assert(rules.count0==13 and rules.doctrine==2,"reinforcements must inherit fleet order")
+assert(rules.count0==23 and rules.doctrine==2,"reinforcements must inherit fleet order")
 send("priority 3")
 assert(rules.priority==3)
 send("priority 3")
@@ -98,7 +98,7 @@ assert(left.repairing==0 and left.params[1]==2300 and left.params[3]==1800)
 
 -- Repair one patient at 65 HP/s, only in reach, even on hold. Check
 -- non-stacking defense with two carriers, then disable both via EMP.
-deploy("armada",12)
+deploy("armada",22)
 send("stop")
 local drone,patient,guard=unit("mender"),unit("titan"),unit("aegis")
 park(drone,{1700,1700})
@@ -133,12 +133,34 @@ assert(damage(patient)==65)
 second.stunned=true
 assert(damage(patient)==100)
 
+-- The defensive stance requires Hold, time and stillness.
+local spider=unit("harrow")
+park(spider,{3100,1450})
+send("move 3600 1200 "..spider.id)
+assert(damage(spider)==100)
+send("stop "..spider.id)
+spider.vx=1
+tick(3)
+assert(damage(spider)==100)
+spider.vx=nil
+tick(2)
+assert(damage(spider)==100)
+tick(.5)
+assert(spider.braced==1 and damage(spider)==70)
+guard.stunned=false
+park(guard,{spider.x+120,spider.z})
+assert(damage(spider)==65)
+guard.stunned=true
+send("capture "..spider.id)
+assert(spider.braced==0 and damage(spider)==100)
+
 -- Unstunned ground units capture, capped at three. Contesting freezes
 -- charge, then a change of owner must pass through neutral.
-deploy("legion",32)
+deploy("legion",42)
 local point=cfg.nodes[3]
 local walker=unit("strider")
 park(unit("arc"),point)
+park(unit("osprey"),point)
 park(walker,point)
 walker.stunned=true
 tick(1)
@@ -179,7 +201,7 @@ tick(math.ceil((cfg.goal-rules.score0)/3))
 assert(rules.winner==0 and rules.reason==1 and rules.score0==cfg.goal)
 
 -- Match outcomes must freeze the simulation and reject further purchases.
-deploy("armada",12)
+deploy("armada",22)
 Spring.DestroyUnit(rules.hq1)
 tick(.5)
 assert(rules.winner==0 and rules.reason==2)
@@ -187,7 +209,7 @@ local cash=rules.cash0
 send("production 0 train wisp")
 tick(2)
 assert(rules.cash0==cash and rules.queued0==0)
-deploy("armada",12)
+deploy("armada",22)
 send("resign")
 assert(rules.winner==1 and rules.reason==3)
 print("Deployment, formations, orders, repairs, defense, capture and outcomes passed")

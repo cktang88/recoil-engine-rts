@@ -14,13 +14,13 @@ assert(rules.training==0 and rules.started==0,"foreign player opened the lesson"
 send("tutorial")
 assert(rules.training==1 and rules.started==1 and rules.difficulty==1)
 assert(rules.trainingMoved==0 and rules.trainingQueued==0)
-assert(rules.count0==12 and rules.count1==12 and rules.doctrine==5 and rules.auto==0)
+assert(rules.count0==22 and rules.count1==22 and rules.doctrine==5 and rules.auto==0)
 local initial,rival=rules.cash0,rules.cash1
 assert(initial>=cfg.industry.extractor.cost+cfg.industry.generator.cost+
                cfg.industry.factory.cost+cfg.cost.titan)
 tick(60)
 assert(rules.seconds==0 and rules.cash0==initial+60*7 and rules.income1==0)
-assert(rules.queued0==0 and rules.count0==12)
+assert(rules.queued0==0 and rules.count0==22)
 for _,u in pairs(units) do
     if cfg.roster[u.name] then assert(u.order==5,"unit left Hold") end
     if u.team==1 then assert(u.cmd==CMD.FIRE_STATE and u.params[1]==0) end
@@ -34,6 +34,7 @@ local move="move "..x.." "..z.." "
 send(move..unit("strider",1).id)
 send(move..rules.hq0)
 send(move..unit("arc").id)
+send(move..unit("osprey").id)
 send("move "..(x+161).." "..z.." "..runner.id)
 send("line "..x.." "..z.." "..x.." "..(z+10).." "..runner.id)
 assert(rules.trainingMoved==0,"invalid or unrelated lesson move")
@@ -58,7 +59,7 @@ assert(rules.trainingQueued==0)
 send("production 3 train strider")
 assert(rules.trainingQueued==1 and rules.line3_queue==1)
 tick(cfg.roster.strider.seconds)
-assert(rules.count0==14 and rules.line3_queue==0 and rules.trainingQueued==1)
+assert(rules.count0==24 and rules.line3_queue==0 and rules.trainingQueued==1)
 send("capture")
 tick(.5)
 assert(rules.doctrine==1 and runner.cmd==CMD.FIGHT)
@@ -67,7 +68,7 @@ unit("wisp").x,unit("wisp").z=unpack(cfg.nodes[3])
 tick(20)
 assert(rules.owner2==0 and rules.owner3==0 and rules.score0==0)
 assert(rules.seconds==0 and rules.winner==-1)
-assert(rules.count1==12 and rules.cash1==rival and rules.queued1==0 and rules.pad7==-1)
+assert(rules.count1==22 and rules.cash1==rival and rules.queued1==0 and rules.pad7==-1)
 
 -- Leaving via restart must restore the deployment gallery and normal matches.
 send("restart")

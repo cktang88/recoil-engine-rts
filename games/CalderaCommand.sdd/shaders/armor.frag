@@ -2,6 +2,7 @@
 uniform sampler2D hull;
 uniform sampler2D finish;
 uniform sampler2D field;
+uniform sampler2D integratedBRDF;
 uniform vec4 finishParams; // local ground, paint offset.xy, projected diameter / height
 uniform vec3 livery;
 uniform vec3 cameraPos;
@@ -113,7 +114,11 @@ void main(){
     color*=.54+.46*access;
     color+=ambient*diff*access;
     vec3 R=reflect(-v,n);
-    color+=environment(R,rough)*fresnel(f0,nv)*(1.-.67*rough)*access;
+    // Split-sum specular. The public-domain BAR LUT stores the Fresnel scale
+    // and bias. Clamp inside texels to avoid wrapping the grazing edge.
+    // Recoil loads PNGs top row first. The glossy row is at the bottom.
+    vec2 ab=textureLod(integratedBRDF,clamp(vec2(nv,1.-rough),.001,.999),0.).rg;
+    color+=environment(R,rough)*(f0*ab.x+ab.y)*access;
     vec3 rim=normalize(vec3(.44,.28,.85));
     color+=brdf(n,v,rim,f0,diff,rough,coat)*vec3(1.25,1.63,2.04)*access;
     color+=pow(1.-nv,3.)*vec3(.082,.105,.146)*max(.25,n.y+.55)*access;

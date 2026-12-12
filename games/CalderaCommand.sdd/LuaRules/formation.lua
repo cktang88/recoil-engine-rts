@@ -5,7 +5,9 @@ local cfg=VFS.Include("config.lua")
 local roster=cfg.roster
 local min,max,sqrt,abs=math.min,math.max,math.sqrt,math.abs
 local rank={mite=1,wisp=1,titan=1,bastion=1,kiln=1,strider=2,arc=2,
-            mender=3,aegis=3,needle=4,lance=4,tempest=4}
+            mender=3,aegis=3,needle=4,lance=4,tempest=4,
+            pike=1,jackal=1,lynx=1,locust=2,anvil=1,harrow=2,
+            breaker=4,warden=3,skate=4,osprey=2}
 
 local function across(a,b)
     if a.side~=b.side then return a.side<b.side end
@@ -98,7 +100,7 @@ local function clearSlots(list,targets,largest)
     if not Spring.TestMoveOrder then return end
     local free,reserve
     for _,u in ipairs(list) do
-        if u.name~="arc" then
+        if not roster[u.name].air then
             local def=Spring.GetUnitDefID(u.id)
             local p=targets[u.index]
             local function fits(x,z)

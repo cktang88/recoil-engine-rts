@@ -5,7 +5,7 @@ local cfg=VFS.Include("config.lua")
 local nav=VFS.Include("LuaRules/navigation.lua")
 local volleys=VFS.Include("LuaRules/volleys.lua")
 local M={nav=nav,volleys=volleys}
-local skirmish={needle=true,lance=true,tempest=true,wisp=true}
+local skirmish={needle=true,lance=true,tempest=true,wisp=true,skate=true,pike=true,breaker=true}
 local function definition(id) return UnitDefs[S.GetUnitDefID(id)] end
 
 function M.clear(u)
@@ -23,7 +23,8 @@ local function remaining(id,target,emp,shields)
         local factor=shields and shields[target]
         if not factor then
             local x,_,z=S.GetUnitPosition(target)
-            factor=1
+            factor=definition(target).name=="harrow" and S.GetUnitRulesParam(target,"braced")==1
+                and cfg.braceFactor or 1
             for _,ally in ipairs(S.GetUnitsInCylinder(x,z,cfg.shieldRadius,S.GetUnitTeam(target))) do
                 if ally~=target and definition(ally).name=="aegis" and not S.GetUnitIsStunned(ally) then
                     factor=.65
@@ -81,8 +82,16 @@ local function choose(u,x,z,range,frame)
         -- Finish damaged units, prefer threats to harmless structures,
         -- and avoid switching away for marginal improvements.
         local value=1-hp/max-d/range*.55
-        if definition(target).maxWeaponRange>0 then value=value+.7 end
-        if hp<=burst then value=value+.65 end
+        local def=definition(target)
+        if def.maxWeaponRange>0 then value=value+.7 end
+        local attack=burst
+        if u.name=="warden" and def.canFly then
+            -- Flak is effective against either aircraft. Keep a ground
+            -- fallback if the air contact is blocked or already covered.
+            value=value+3
+            attack=select(2,volleys.profile(id,def))
+        end
+        if hp<=attack then value=value+.65 end
         if target==u.aim then value=value+.35 end
         if S.GetUnitIsStunned(target) then value=value-.65 end
         -- An inferior alternative cannot displace an open shot. Skip the
@@ -146,7 +155,7 @@ end
 -- see the requested target again, restore the original attack immediately.
 local function flank(u,target,x,z,range,frame)
     if continueMove(u,x,z,frame,target) then return true end
-    if not target or u.name=="arc" or frame<(u.probe or 0) then return false end
+    if not target or cfg.roster[u.name].air or frame<(u.probe or 0) then return false end
     local tx,_,tz=S.GetUnitPosition(target)
     if (tx-x)^2+(tz-z)^2>(range+50)^2 then
         local a=u.approach

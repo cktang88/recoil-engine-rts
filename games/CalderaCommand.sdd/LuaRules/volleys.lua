@@ -12,7 +12,7 @@ local function weapon(id)
     local w=WeaponDefs[id]
     if not w then return end
     local shots=w.salvoSize or 1
-    local p={damage=w.damages[0],pellets=w.projectiles or 1,shots=shots,
+    local p={damages=w.damages,pellets=w.projectiles or 1,shots=shots,
              gap=math.max(1,math.floor((w.salvoDelay or 0)*30)),
              beam=w.type=="BeamLaser",channel=w.paralyzer and 2 or 1}
     profiles[id]=p
@@ -30,10 +30,21 @@ local function primary(id)
     end
 end
 
-function M.profile(id)
+-- Classes with a dedicated airframe damage value must claim the same
+-- amount that Recoil applies, both while aiming and during flight.
+local function damageAgainst(p,def)
+    return p.damages[def and def.armorType or 0] or p.damages[0]
+end
+
+local function damageAt(p,target)
+    return damageAgainst(p,UnitDefs[S.GetUnitDefID(target)])
+end
+
+function M.profile(id,targetDef)
     local p=primary(id)
     if not p then return 0,0,false end
-    return p.damage,p.damage*p.pellets*p.shots,p.channel==2
+    local damage=damageAgainst(p,targetDef)
+    return damage,damage*p.pellets*p.shots,p.channel==2
 end
 
 function M.reset()
@@ -87,7 +98,7 @@ function M.reserve(owner,target)
     if left==0 and reload>frame+8 then return end
     local shots=left>0 and left or p.shots
     local expires=left>0 and frame+p.gap+2 or frame+18
-    add(pending,owner,target,p,p.damage*p.pellets*shots,expires)
+    add(pending,owner,target,p,damageAt(p,target)*p.pellets*shots,expires)
 end
 
 function M.destroyed(pid)
@@ -105,13 +116,14 @@ function M.created(pid,owner,weaponID)
     if kind~=unitTarget then return end
     local frame=S.GetGameFrame()
     local ttl=S.GetProjectileTimeToLive(pid) or 150
-    add(airborne,pid,target,p,p.damage,frame+math.min(150,math.max(1,ttl)))
+    local damage=damageAt(p,target)
+    add(airborne,pid,target,p,damage,frame+math.min(150,math.max(1,ttl)))
     -- Recoil has decremented salvoLeft before creating every projectile
     -- in this shot. Replace the remainder, never multiply it per pellet.
     if owner and owner>=0 and p.shots>1 then
         local left=S.GetUnitWeaponState(owner,1,"salvoLeft")
         if left and left>0 then
-            add(pending,owner,target,p,p.damage*p.pellets*left,frame+p.gap+2)
+            add(pending,owner,target,p,damage*p.pellets*left,frame+p.gap+2)
         end
     end
 end

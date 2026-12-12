@@ -57,13 +57,14 @@ for _,death in pairs(deaths) do
 end
 
 local roster={}
-assert(#cfg.units==12 and #cfg.units==4*#cfg.pages,"production page size mismatch")
+assert(#cfg.units==22 and math.ceil(#cfg.units/4)==#cfg.pages,"production page size mismatch")
 for _,name in ipairs(cfg.units) do
     local def=assert(defs[name],name)
     local card=assert(cfg.roster[name],name)
     assert(not roster[name] and cfg.cost[name]>0 and def.metalCost==cfg.cost[name],name)
     assert(card.seconds>0 and card.seconds%1==0 and card.radius>0 and card.height>0,name)
     assert(#card.view==6 and card.view[4]>0,name.." inspection camera")
+    assert((card.air or false)==def.canFly,name.." flight role")
     roster[name]=true
 end
 assert(#cfg.plans>0)
@@ -124,5 +125,8 @@ for name,d in pairs(defs) do
     end
 end
 assert(defs.arc.canFly and defs.arc.weaponDefs.emitter.paralyzer,"Arc EMP role")
-assert(armed==11,"expected ten armed mobile units plus the Citadel")
+assert(armed==21,"expected twenty armed mobile units plus the Citadel")
+assert(defs.locust.weaponDefs.emitter.paralyzer and not defs.locust.canFly)
+assert(defs.osprey.canFly and defs.warden.weaponDefs.emitter.damage.airframe==108)
+asset("unittextures/brdf_0.png","\137PNG\r\n\26\n")
 print("Verified all unit definitions, plans, movement, scripts, assets and "..count.." effects")

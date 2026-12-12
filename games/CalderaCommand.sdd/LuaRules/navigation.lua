@@ -69,7 +69,7 @@ function M.move(u,cmd,p,retries)
     -- reach Recoil immediately, even if no extra probes are available.
     if retries and not budget(u,true) then return end
     u.route=nil
-    if u.name~="arc" and S.TestMoveOrder then
+    if not roster[u.name].air and S.TestMoveOrder then
         local x,_,z=S.GetUnitPosition(u.id)
         local def=S.GetUnitDefID(u.id)
         local a,b

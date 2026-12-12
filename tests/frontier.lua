@@ -4,7 +4,7 @@ local w=dofile("tests/world.lua")
 local r,units,tick,send=w.rules,w.units,w.tick,w.send
 Spring.GetGroundHeight=function() return 40 end
 send("start 2 armada frontier")
-assert(r.frontier==1 and r.assist==0 and r.count0==12 and r.cash0==1150)
+assert(r.frontier==1 and r.assist==0 and r.count0==22 and r.cash0==1150)
 local deposits=r.siteCount
 assert(deposits>=30 and deposits%2==0)
 for i=1,deposits,2 do
@@ -42,7 +42,7 @@ send("production "..factory.." auto")
 send("production "..factory.." cancel 1")
 send("production "..factory.." train mite")
 tick(1)
-assert(r.count0==13)
+assert(r.count0==23)
 local before=r.siteCount
 Spring.DestroyUnit(r["pad"..factory])
 send("place generator 537 3062")

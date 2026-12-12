@@ -20,7 +20,7 @@ local publish = Spring.SetGameRulesParam
 local order = Spring.GiveOrderToUnit
 local plans = cfg.plans
 local support = {mender=true,aegis=true}
-local reserves = {arc=true,aegis=true,tempest=true,titan=true}
+local patrol = {wisp=true,strider=true,bastion=true,lance=true,mite=true,kiln=true,needle=true,mender=true}
 local doctrine = {capture=1, defend=2, assault=3, retreat=4, stop=5}
 local number = {}
 for i,name in ipairs(cfg.units) do number[name] = i end
@@ -41,7 +41,18 @@ local function create(name,x,z,team)
     return id
 end
 
+-- A held Harrow folds onto its lower frame once its feet have settled.
+local function brace(u,active)
+    if u.braced==active then return end
+    u.braced=active
+    Spring.SetUnitRulesParam(u.id,"braced",active and 1 or 0,{public=true})
+end
+
 local function setOrder(u,mode,manual)
+    if u.name=="harrow" and mode~=doctrine.stop then
+        u.stationary=nil
+        brace(u,false)
+    end
     tactics.clear(u)
     formations.release(u)
     u.rally,u.advance=nil,nil
@@ -181,7 +192,7 @@ local function deploy(level,formation,mode)
             local t=teams[side]
             t.cash,t.income,t.assist=1150,24,side==1 or test
             t.nextBuild=1
-            local size=formation=="army" and 500 or formation=="corps" and 120 or 12
+            local size=formation=="army" and 500 or formation=="corps" and 120 or #cfg.units
             F.deploy(t,size,recruit,cfg.pads)
             F.priorities(t,cfg.pads,teams[1-side])
         end
@@ -210,7 +221,7 @@ local function deploy(level,formation,mode)
             local t=teams[side]
             for i=#t.army,1,-1 do
                 local u=t.army[i]
-                if reserves[u.name] then
+                if not patrol[u.name] then
                     soldiers[u.id]=nil
                     table.remove(t.army,i)
                     Spring.DestroyUnit(u.id,false,true)
@@ -300,6 +311,8 @@ function gadget:UnitPreDamaged(id,def,team,damage,paralyzer,weapon,projectile,at
                 return damage*.65,1
             end
         end
+        -- The Aegis field is stronger and takes precedence. No stacking.
+        if soldiers[id].braced then return damage*cfg.braceFactor,1 end
     end
     return damage,1
 end
@@ -359,7 +372,7 @@ local function relays()
             if u then
                 n.pressure[u.team] = n.pressure[u.team]+1
                 local x,_,z = Spring.GetUnitPosition(id)
-                if u.name~="arc" and not Spring.GetUnitIsStunned(id) and distance(x,z,p)<=cfg.radius then
+                if not cfg.roster[u.name].air and not Spring.GetUnitIsStunned(id) and distance(x,z,p)<=cfg.radius then
                     counts[u.team]=counts[u.team]+1
                 end
             end
@@ -399,7 +412,7 @@ local function build(t,i)
     if t.cash<spec.cost then return false,"INSUFFICIENT ALLOY" end
     for _,id in ipairs(Spring.GetUnitsInCylinder(pad.x,pad.z,spec.radius+60)) do
         local u=soldiers[id]
-        if u and u.name~="arc" then
+        if u and not cfg.roster[u.name].air then
             local x,_,z=Spring.GetUnitPosition(id)
             local r=spec.radius+cfg.roster[u.name].radius
             if (x-pad.x)^2+(z-pad.z)^2<r*r then return false end
@@ -561,7 +574,7 @@ local function produce(t,line,rate)
             local r=cfg.roster[name].radius+(other and cfg.roster[other.name].radius or 95)
             if (ox-x)^2+(oz-z)^2<(r+4)^2 then clear=false break end
         end
-        if clear and frontier and name~="arc" and Spring.TestMoveOrder then
+        if clear and frontier and not cfg.roster[name].air and Spring.TestMoveOrder then
             clear=Spring.TestMoveOrder(F.def(name),x,Spring.GetGroundHeight(x,z),z,0,0,0,true,true,false)
         end
         if clear and x>48 and x<Game.mapSizeX-48 and z>48 and z<Game.mapSizeZ-48 then
@@ -688,7 +701,7 @@ local function escort(t,u,x,z)
         if #nearby<2 then nearby=t.army end
     end
     for _,v in ipairs(nearby) do
-        if not support[v.name] and v.name~="arc" and not v.repair and v.mode~=doctrine.retreat then
+        if not support[v.name] and not cfg.roster[v.name].air and not v.repair and v.mode~=doctrine.retreat then
             local a,_,b=Spring.GetUnitPosition(v.id)
             local score=math.sqrt((x-a)^2+(z-b)^2)-math.min(390,cfg.cost[v.name]*1.35)
             if v.id==u.destination then score=score-145 end
@@ -712,7 +725,7 @@ end
 local function strike(units,base)
     local group,sx,sz={},0,0
     for _,u in ipairs(units) do
-        if not u.repair and not u.rally and not support[u.name] and u.name~="arc" then
+        if not u.repair and not u.rally and not support[u.name] and not cfg.roster[u.name].air then
             local x,_,z=Spring.GetUnitPosition(u.id)
             if distance(x,z,base)>1150 and #Spring.GetUnitsInCylinder(x,z,550,1-u.team)==0 then
                 group[#group+1]=u
@@ -771,7 +784,7 @@ local function guide(t)
             local orderByDistance={}
             local p=cfg.pads[t.project]
             for _,v in ipairs(t.army) do
-                if v.mode==doctrine.capture and not v.repair and v.name~="arc" and not support[v.name] then
+                if v.mode==doctrine.capture and not v.repair and not cfg.roster[v.name].air and not support[v.name] then
                     local a,_,b=Spring.GetUnitPosition(v.id)
                     orderByDistance[#orderByDistance+1]={id=v.id,d=(p.x-a)^2+(p.z-b)^2}
                 end
@@ -803,6 +816,15 @@ local function guide(t)
             manualOrder(u)
         end
 
+        if u.name=="harrow" then
+            local idle=u.mode==doctrine.stop and not u.repair and not u.rally and not Spring.GetUnitIsStunned(id)
+            if idle then
+                local vx,_,vz=Spring.GetUnitVelocity(id)
+                idle=vx*vx+vz*vz<.001
+            end
+            u.stationary=idle and (u.stationary or frame) or nil
+            brace(u,idle and frame-u.stationary>=60)
+        end
         formations.tick(u,x,z,frame)
         if u.rally and (u.repair or distance(x,z,u.rally)<68 or Spring.GetUnitCommandCount(id)==0) then
             u.rally=nil
@@ -934,7 +956,7 @@ local function formation(args,line)
     local relayMove = training and not line and distance(ax,az,cfg.nodes[1])<=160
     for i,u in ipairs(units) do
         direct(u,CMD.MOVE,ground(slots[i][1],slots[i][2]))
-        if relayMove and u.name~="arc" then
+        if relayMove and not cfg.roster[u.name].air then
             publish("trainingMoved",1)
             relayMove=false
         end

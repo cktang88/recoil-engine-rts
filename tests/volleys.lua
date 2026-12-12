@@ -138,4 +138,28 @@ check(27,126,0,1)
 v.destroyed(20) -- old target projectile expires after a new reservation
 v.cancel(1)
 check(27,126,0)
+-- Check the same anti-air bonus across the unlaunched, partially fired
+-- and airborne phases of the Warden salvo.
+local armor=VFS.Include("gamedata/armordefs.lua").airframe
+local airset={}
+for _,name in ipairs(armor) do airset[name]=true end
+for name,def in pairs(defs) do assert((airset[name]==true)==def.canFly,name) end
+local w=defs.warden.weaponDefs.emitter
+UnitDefs[9]={weapons={{weaponDef=9}}}
+UnitDefs[3].armorType=1
+WeaponDefs[9]={damages={[0]=w.damage.default,[1]=w.damage.airframe},
+    salvoSize=w.burst,salvoDelay=w.burstRate,type=w.weaponType}
+v.reset()
+v.reserve(9,3)
+check(3,324,0)
+fire(30,9,3,2)
+check(3,324,0)
+check(3,108,0,9)
+fire(31,9,3,1)
+fire(32,9,3,0)
+check(3,324,0,9)
+v.destroyed(30)
+check(3,216,0)
+fire(33,9,6,0)
+check(6,27,0)
 print("Volley commitments, in-flight damage, bursts, EMP, expiry and ID reuse passed")

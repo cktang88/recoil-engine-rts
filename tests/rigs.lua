@@ -1,17 +1,19 @@
 -- Replaces strategy.lua only in the throwaway copy made by tests/rigs.sh.
--- Force a direction reversal mid-salvo, then exercise the five walkers.
+-- Force a direction reversal mid-salvo, then exercise the eight walkers.
 function gadget:GetInfo()
     return {name="Rig exercise",layer=10,enabled=true}
 end
 if not gadgetHandler:IsSyncedCode() then return false end
 local S=Spring
 local works=VFS.Include("LuaRules/earthworks.lua")
-local names={"strider","bastion","kiln","titan","mite","wisp","arc","lance","tempest","needle","citadel"}
+local names={"strider","bastion","kiln","titan","mite","wisp","arc","lance","tempest","needle","citadel",
+             "pike","jackal","lynx","locust","anvil","harrow","breaker","warden","skate","osprey"}
 local ports={strider=2,bastion=2,kiln=2,titan=2,wisp=2,tempest=12}
-local legs={mite=4,bastion=6,kiln=4,titan=2,strider=2}
-local ankle={mite=.57,bastion=2.2,kiln=1.65,titan=8,strider=3.1}
+local legs={mite=4,bastion=6,kiln=4,titan=2,strider=2,lynx=2,locust=4,harrow=4}
+local ankle={mite=.57,bastion=2.2,kiln=1.65,titan=8,strider=3.1,lynx=3.1,locust=1.15,harrow=2.5}
 local units,failed={},false
-local stroke={titan=5.5,bastion=3.4,lance=5,citadel=1.5}
+local stroke={titan=5.5,bastion=3.4,lance=5,citadel=1.5,
+              pike=1,jackal=.7,lynx=.8,locust=.9,anvil=4,harrow=3.5,breaker=6,warden=1.5,skate=.6,osprey=1.4}
 
 -- Slide pivots coincide with the parent at rest. Relative displacement
 -- stays measurable even while the whole mount slews to another target.
@@ -37,7 +39,7 @@ function gadget:GameStart()
     S.LevelHeightMap(0,0,Game.mapSizeX,Game.mapSizeZ,40)
     S.SetGlobalLos(0,true)
     for i,name in ipairs(names) do
-        local x,z=500+(i-1)%4*1000,500+math.floor((i-1)/4)*1000
+        local x,z=500+(i-1)%5*1090,500+math.floor((i-1)/5)*1080
         local id=S.CreateUnit(name,x,40,z,"south",0)
         units[id]={id=id,name=name,x=x,z=z,parts=S.GetUnitPieceMap(id),shots=0,
                    maxError=0,maxAngle=0,feet={},maxSlip=0,frames=0}
@@ -70,7 +72,15 @@ function gadget:ProjectileCreated(pid,owner)
     local frame=S.GetGameFrame()
     if frame<870 then
         local side=frame<240 and 1 or -1
-        check(u,side*dx>.75,"fired before facing assigned target")
+        -- Test the actual 3D line of sight. A gunship pitching down at
+        -- a steep angle can be on target with a very small horizontal dx.
+        if UnitDefs[S.GetUnitDefID(owner)].canFly then
+            local ax,ay,az=u.aimX-mx,40-my,u.z-mz
+            local alignment=(ax*dx+ay*dy+az*dz)/math.sqrt(ax*ax+ay*ay+az*az)
+            check(u,alignment>.98,"aircraft missed target direction "..alignment)
+        else
+            check(u,side*dx>.75,"fired before facing assigned target")
+        end
         if side==1 then u.east=true else u.west=true end
     else
         check(u,dz<-.7,"missed rear target")
@@ -80,8 +90,8 @@ function gadget:ProjectileCreated(pid,owner)
     u.maxError=math.max(u.maxError,err)
     u.maxAngle=math.max(u.maxAngle,angle)
     if stroke[u.name] and u.shots<(ports[u.name] or 1) then
-        u.sampleAt,u.slide=frame+(u.name=="citadel" and 1 or 2),index
-        if index==1 and u.name~="citadel" then u.first=frame end
+        u.sampleAt,u.slide=frame+(stroke[u.name]>3 and 2 or 1),index
+        if index==1 and stroke[u.name]>3 and u.name~="breaker" then u.first=frame end
     end
     u.shots=u.shots+1
 end
@@ -146,7 +156,8 @@ function gadget:GameFrame(f)
     if f==20 or f==240 then
         for id,u in pairs(units) do
             local d=math.min(350,UnitDefs[S.GetUnitDefID(id)].maxWeaponRange*.7)
-            S.GiveOrderToUnit(id,CMD.ATTACK,{u.x+d*(f==20 and 1 or -1),40,u.z},0)
+            u.aimX=u.x+d*(f==20 and 1 or -1)
+            S.GiveOrderToUnit(id,CMD.ATTACK,{u.aimX,40,u.z},0)
         end
     elseif f==470 or f==610 then
         for id,u in pairs(units) do
