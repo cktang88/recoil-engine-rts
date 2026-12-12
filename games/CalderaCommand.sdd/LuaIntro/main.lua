@@ -1,0 +1,30 @@
+-- Lightweight pregame screen. The game loads its normal HUD in LuaUI.
+local message="Initializing"
+local font = gl.LoadFont("ui/Rajdhani-Bold.ttf",74,2,1)
+function LoadProgress(text)
+  message=text
+end
+function DrawLoadScreen()
+  local w,h=gl.GetViewSizes()
+  local s=math.min(w/1440,h/810)
+  gl.Color(.025,.056,.085,1)
+  gl.Rect(0,0,1,1)
+  gl.PushMatrix()
+  gl.Scale(1/w,1/h,1)
+  gl.Color(.14,.25,.31,.6)
+  gl.Texture("ui/field.jpg")
+  gl.TexRect(w-h,0,w,h)
+  gl.Texture(false)
+  gl.Color(1,1,1,1)
+  gl.Texture("ui/titan.png")
+  gl.TexRect(w*.68-303*s,h*.5-303*s,w*.68+303*s,h*.5+303*s)
+  gl.Texture(false)
+  font:SetTextColor(.24,.85,1,1)
+  font:Print("T H E A T E R    O P E R A T I O N S",.08*w,.59*h,22*s,"v")
+  font:SetTextColor(.92,.97,1,1)
+  font:Print("CALDERA COMMAND",.08*w,.5*h,82*s,"v")
+  font:Print(message,.08*w,.36*h,22*s,"v")
+  gl.Color(.2,.86,1,1)
+  gl.Rect(.08*w,.405*h,.27*w,.405*h+3*s)
+  gl.PopMatrix()
+end
