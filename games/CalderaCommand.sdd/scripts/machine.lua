@@ -4,6 +4,8 @@ local body = piece("root")
 local muzzle = kind~="relay" and piece("muzzle")
 local turret = kind~="relay" and piece("turret")
 local pitch = kind~="relay" and piece("pitch")
+-- Breaker stows the mount above the deck between fire missions.
+local restPitch=({tempest=-.2,breaker=-.46})[kind] or 0
 local legs = {}
 local n = ({strider=2,bastion=6,mite=4,kiln=4,titan=2,lynx=2,harrow=4,locust=4})[kind] or 0
 for i=1,n do legs[i]={piece("thigh"..i),piece("shin"..i),piece("foot"..i)} end
@@ -78,6 +80,10 @@ local function stride()
   local phase,weight=unitID%17/17,0
   local contact=.54
   local fold=0
+  local portSkirt,starboardSkirt
+  if kind=="harrow" then
+    portSkirt,starboardSkirt=piece("shield1"),piece("shield2")
+  end
   for i,leg in ipairs(legs) do
     local x,y,z=unpack(Spring.GetUnitPieceInfo(unitID,leg[2]).offset)
     local u,v,w=unpack(Spring.GetUnitPieceInfo(unitID,leg[3]).offset)
@@ -101,6 +107,12 @@ local function stride()
     if kind=="harrow" then
       local locked=Spring.GetUnitRulesParam(unitID,"braced")==1 and weight==0
       fold=math.max(0,math.min(1,fold+(locked and .08 or -.14)))
+      if before~=fold then
+        -- Lower the outer plates as the suspension kneels. Open them
+        -- faster on departure to clear the first swing of the legs.
+        Turn(portSkirt,z_axis,.44*fold,2)
+        Turn(starboardSkirt,z_axis,-.44*fold,2)
+      end
     end
     if previous>0 or weight>0 or before~=fold then
       phase=(phase+step/travel)%1
@@ -197,7 +209,7 @@ function script.Create()
   slides[1],slides[2]=parts.slide,parts.slide2
   if kind=="strider" or kind=="kiln" then slides[1],slides[2]=right,left end
   if left then span=math.abs(Spring.GetUnitPieceInfo(unitID,left).offset[1]) end
-  if kind=="tempest" then Turn(pitch,x_axis,-.2) end
+  if restPitch~=0 then Turn(pitch,x_axis,restPitch) end
   if stationary then
     Spin(piece("ring"),y_axis,.48)
     Spin(piece("rotor"),y_axis,-1.1)
@@ -250,7 +262,7 @@ local function centerMount()
   Sleep(1350)
   converge()
   Turn(turret,y_axis,0,slew*.7)
-  Turn(pitch,x_axis,kind=="tempest" and -.2 or 0,2)
+  Turn(pitch,x_axis,restPitch,2)
 end
 function script.AimWeapon1(heading,angle)
   if not pitch then return false end

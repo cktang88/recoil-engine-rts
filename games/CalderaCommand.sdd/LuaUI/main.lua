@@ -484,6 +484,8 @@ function Update(dt)
     local distance=f[4]*zoom+2*math.sin(clock*.21)
     local along=f[3]/math.tan(pitch-math.pi/2)
     local lateral=clean and 0 or distance*math.min(.30,.128*vsx/vsy)
+    -- Center the raised overhang in the free space to the right of the menu.
+    if not clean and units[preview]=="breaker" then lateral=lateral*.65 end
     local x=f[1]+along*math.sin(a)-lateral*math.cos(a)
     local z=f[2]-along*math.cos(a)-lateral*math.sin(a)
     -- The lateral offset can land on a slope. Always frame the actual pad.

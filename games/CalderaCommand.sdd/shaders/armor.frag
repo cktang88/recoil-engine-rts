@@ -48,7 +48,9 @@ vec3 brdf(vec3 n,vec3 v,vec3 l,vec3 f0,vec3 diffuse,float rough,float coat) {
     vec3 F=fresnel(f0,vh);
     vec3 under=(1.-F)*diffuse/3.14159+D*G*F;
     float filmF=coat*(.039+.961*pow(1.-vh,5.));
-    float filmD=.004/(3.14159*sq(1.-.996*nh*nh));
+    // Broaden the clear coat on sanded enamel to avoid white pinpricks.
+    float width=mix(.006,.034,rough);
+    float filmD=width/(3.14159*sq(1.+(width-1.)*nh*nh));
     return nl*(under*(1.-filmF)+filmD*filmF*.38);
 }
 
@@ -62,7 +64,7 @@ void main(){
     vec3 m=textureGrad(finish,uv,dx,dy).rgb;
     // Desaturate broad enamel panels at inspection distance. The field
     // recognition pass below can still use the full team pigment.
-    vec3 enamelTint=mix(livery,vec3(.27,.285,.29),.29);
+    vec3 enamelTint=mix(livery,vec3(.255,.267,.276),.38);
     vec3 base=mix(paint.rgb,enamelTint,min(1.,paint.a*1.13));
     float dist=length(eye);
     vec3 n=normalize(N),v=normalize(eye);
@@ -82,9 +84,18 @@ void main(){
         float enamel=(1.-smoothstep(.56,.82,m.g))*(1.-step(.1,m.r))*smoothstep(.17,.35,paint.g);
         float exposed=1.-smoothstep(.08,.32,m.r);
         float grit=fine.b-.5;
-        float stain=(masks.g-.5)*.64+(fine.g-.5)*.36;
+        // Broad runoff marks on vertical plates. Sample in local space so they
+        // travel with the part even while the turret turns.
+        float streak=texture(field,coord/vec2(9.,73.)+finishParams.yz).g-.5;
+        float stain=(masks.g-.5)*.60+(fine.g-.5)*.26
+                   +streak*(1.-abs(n.y))*.37;
         float patch=masks.r*enamel*closeup;
-        base*=mix(vec3(1.),vec3(.78,.81,.82),patch);
+        // Dirt collects around the recessed joints, leaving the broad
+        // exposed planes and polished edges readable at inspection distance.
+        float deposits=sq(1.-accessLight)*exposed*closeup;
+        base*=mix(vec3(1.),vec3(.68,.62,.54),deposits);
+        rough+=.22*deposits;
+        base*=mix(vec3(1.),vec3(.90,.915,.92),patch);
         base*=1.+(stain*.22+grit*.12)*exposed*closeup;
         float height=cameraPos.y-eye.y-finishParams.x;
         dust=1.-smoothstep(1.,10.,height+stain*11.+grit*4.);
@@ -95,7 +106,7 @@ void main(){
         vec3 dpdx=dFdx(-eye),dpdy=dFdy(-eye);
         vec3 rx=cross(dpdy,n),ry=cross(n,dpdx);
         float det=dot(dpdx,rx);
-        float relief=.008*grit+.012*m.g+.014*stain;
+        float relief=.005*grit+.012*m.g+.012*stain;
         vec3 slope=(dFdx(relief)*rx+dFdy(relief)*ry)*sign(det)/max(1.e-7,abs(det));
         n=normalize(n-closeup*slope/max(1.,length(slope)*16.));
     }

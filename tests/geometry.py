@@ -48,6 +48,7 @@ class Geometry(unittest.TestCase):
             'tempest': tuple(f'wheel{i}' for i in range(1, 7)),
             'needle': tuple(f'wheel{i}' for i in range(1, 5)),
             'arc': ('coil',),
+            'harrow': ('shield1', 'shield2', 'edge1', 'edge2'),
             'warden': tuple(f'wheel{i}' for i in range(1, 9)),
             'jackal': tuple(f'wheel{i}' for i in range(1, 5)),
             'skate': ('fan1','fan2'), 'osprey': ('fan1','fan2'),
@@ -72,6 +73,21 @@ class Geometry(unittest.TestCase):
                 for name in extras.get(model, ()):
                     self.assertIn(name, pieces)
                 self.assertTrue((MODELS.parent / 'ui' / f'{model}.png').is_file())
+
+    def test_braced_clearance(self):
+        """Check the actual skirt surface, including all simplified copies."""
+        pieces = self.read_model('harrow')
+        for i, side in ((1, -1), (2, 1)):
+            shield = f'shield{i}'
+            self.assertEqual(pieces[shield][0], 'root')
+            self.assertEqual(pieces[f'edge{i}'][0], shield)
+            hinge = pieces[shield][1][1]
+            for tier in ('', 'mid_', 'far_'):
+                points = pieces[tier + shield][2]
+                for fraction in np.linspace(0, 1, 11):
+                    angle = .44 * fraction
+                    y = points[:, 1]*np.cos(angle) - side*points[:, 0]*np.sin(angle)
+                    self.assertGreater(hinge + y.min() - fraction*3.6, .25, tier + shield)
 
     def assert_rim(self, vertices, port, radius, name):
         # A named piece can be attached correctly yet sit between two barrels.

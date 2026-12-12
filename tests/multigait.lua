@@ -51,6 +51,11 @@ local function check(kind,speed,n,height,y1,r1,y2,r2,front,rear)
     step=frame>300 and 0 or frame>150 and speed/30 or speed/90
     local ok,err=coroutine.resume(thread)
     assert(ok,err)
+    if kind=="harrow" and frame>=311 then
+      local port,starboard=angles.shield1[3],angles.shield2[3]
+      assert(math.abs(port+starboard)<1e-6,"unbalanced brace")
+      assert(math.abs(port+.44*bob/3.6)<1e-6,"skirt and suspension out of sync")
+    end
     local planted={}
     for i=1,n do
       local t,k,f=angles["thigh"..i],angles["shin"..i],angles["foot"..i]

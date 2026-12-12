@@ -132,6 +132,28 @@ end
 
 function gadget:GameFrame(f)
     for _,u in pairs(units) do
+        if u.name=="breaker" and (f==15 or f==700) then
+            local _,base=S.GetUnitPiecePosition(u.id,u.parts.pitch)
+            local _,tip=S.GetUnitPiecePosition(u.id,u.parts.muzzle)
+            check(u,tip-base>12,"siege mount did not return to elevated rest")
+        elseif u.name=="harrow" then
+            if f==700 then
+                for i=1,2 do
+                    local _,y=S.GetUnitPiecePosition(u.id,u.parts["edge"..i])
+                    u["rim"..i]=y
+                end
+                S.SetUnitRulesParam(u.id,"braced",1)
+            elseif f==730 or f==760 then
+                for i=1,2 do
+                    local _,y=S.GetUnitPiecePosition(u.id,u.parts["edge"..i])
+                    local drop=u["rim"..i]-y
+                    S.Echo("RIG shield",i,f,drop)
+                    if f==730 then check(u,drop>12 and y>0,"plate did not fold past body drop")
+                    else check(u,math.abs(drop)<.02,"plate did not return to travel") end
+                end
+                if f==730 then S.SetUnitRulesParam(u.id,"braced",0) end
+            end
+        end
         local amount=stroke[u.name]
         if f==u.sampleAt then
             local d=travel(u,u.slide)

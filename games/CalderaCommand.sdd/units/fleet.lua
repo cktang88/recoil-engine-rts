@@ -83,7 +83,7 @@ equip(chassis("titan","Titan",6,6800,42,"86 115 74"),"LaserCannon",465,390,2.65,
 })
 -- The scouts trade protection for penetration speed. Pike has room to
 -- disengage while Jackal must commit to a pass at very short range.
-equip(chassis("pike","Pike",2,510,141,"31 16 34"),"BeamLaser",275,103,1.54,10,".7 .92 1","beam",{
+equip(chassis("pike","Pike",2,510,141,"20 16 39"),"BeamLaser",275,103,1.54,10,".7 .92 1","beam",{
   beamTime=.06,beamTTL=5,beamDecay=.74,thickness=1.12,minIntensity=1,soundStartVolume=2.2,
 })
 equip(chassis("jackal","Jackal",2,395,164,"27 17 34"),"LaserCannon",130,41,1.39,35,"1 .26 .05","plasma",{
@@ -98,23 +98,23 @@ equip(chassis("locust","Locust",2,650,111,"29 19 29"),"LaserCannon",236,975,2.9,
 
 -- Anvil pushes directly into the line. Harrow suppresses a choke, while
 -- Breaker covers a wider area with a slower, dispersed five-shot barrage.
-equip(chassis("anvil","Anvil",4,3450,49,"55 31 62"),"LaserCannon",392,430,2.25,52,"1 .49 .13","thunder",{
+equip(chassis("anvil","Anvil",4,3450,49,"60 31 64"),"LaserCannon",392,430,2.25,52,"1 .49 .13","thunder",{
   weaponVelocity=970,duration=.045,thickness=3.3,coreThickness=.58,cegTag="trail_titan",
 })
 equip(chassis("harrow","Harrow",4,2910,45,"55 38 54"),"Cannon",474,390,2.94,113,"1 .59 .21","siege",{
   weaponVelocity=365,size=5.2,edgeEffectiveness=.71,cegTag="trail_bastion",
 })
-equip(chassis("breaker","Breaker",5,1870,36,"70 41 81"),"Cannon",850,211,7.8,106,"1 .67 .24","siege",{
+equip(chassis("breaker","Breaker",5,1870,36,"77 42 81"),"Cannon",850,211,7.8,106,"1 .67 .24","siege",{
   burst=5,burstRate=.39,weaponVelocity=425,sprayAngle=1210,size=4.8,cegTag="trail_lance",
   soundStartVolume=3,soundHitVolume=2.4,
 })
-equip(chassis("warden","Warden",4,1040,82,"46 29 52"),"LaserCannon",496,27,1.6,53,"1 .84 .52","pulse",{
+equip(chassis("warden","Warden",4,1040,82,"36 38 60"),"LaserCannon",496,27,1.6,53,"1 .84 .52","pulse",{
   burst=3,burstRate=.14,weaponVelocity=1450,thickness=1.8,duration=.027,soundStartVolume=2,
 })
 defs.warden.weaponDefs.emitter.damage.airframe=108
 defs.warden.weapons[1].badTargetCategory="SURFACE"
 
-equip(chassis("skate","Skate",3,435,127,"39 17 41"),"MissileLauncher",515,337,4.25,37,"1 .56 .13","launch",{
+equip(chassis("skate","Skate",3,435,127,"46 18 41"),"MissileLauncher",515,337,4.25,37,"1 .56 .13","launch",{
   tracks=true,turnRate=13000,trajectoryHeight=.19,flightTime=3,
   startVelocity=210,weaponAcceleration=320,weaponVelocity=590,smokeTrail=false,cegTag="trail_tempest",
 })

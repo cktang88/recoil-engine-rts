@@ -45,27 +45,27 @@ unit("titan","Breakthrough mech","Colossal",560,27,57,121,
   "Twin heavy salvos. Slow and vulnerable to flanks.",400,-448,57,249,2.045,-2.53)
 
 unit("pike","Pursuit tank","Light",72,5,20,17,
-  "Quick laser passes. Chase retreating armor.",-165,-269,9,86,2.13,-1.06)
+  "Quick laser passes. Chase retreating armor.",-165,-269,9,80,2.13,-1.06)
 unit("jackal","Thermal car","Light",55,4,19,18,
   "Rush into heat range before the enemy can reload.",-158,0,10,79,2.10,-1.12)
 unit("lynx","Raider mech","Light",39,3,17,39,
-  "Fast burst fire. Raid unguarded mines.",-155,220,19,85,2.07,-1.14)
+  "Fast burst fire. Raid unguarded mines.",-155,220,21,94,2.07,-1.14)
 unit("locust","Shock spider","Light",90,6,18,21,
-  "Stun a pack to open a path for raiders.",-298,-165,10,80,2.22,-1.10)
+  "Stun a pack to open a path for raiders.",-298,-165,10,82,2.22,-1.10)
 
 unit("anvil","Assault tank","Heavy",255,14,36,32,
-  "Lead a charge. Absorb fire for lighter escorts.",-312,175,17,158,2.15,-1.11)
+  "Lead a charge. Absorb fire for lighter escorts.",-312,175,17,147,2.15,-1.11)
 unit("harrow","Riot spider","Heavy",295,17,34,40,
-  "Hold for 2s to brace and take 30% less damage.",-480,-180,19,150,2.19,-1.13)
+  "Hold for 2s to brace and take 30% less damage.",-480,-180,19,139,2.19,-1.13)
 unit("breaker","Barrage gun","Superheavy",405,22,46,42,
-  "Saturate a distant position. Needs a screen.",-483,165,22,206,2.16,-1.22)
-unit("warden","Flak carrier","Medium",140,8,31,32,
-  "Prioritizes aircraft. Escort the slow siege line.",-184,411,16,127,2.17,-1.09)
+  "Saturate a distant position. Needs a screen.",-483,165,30,188,2.16,-1.22)
+unit("warden","Flak carrier","Medium",140,8,31,39,
+  "Prioritizes aircraft. Escort the slow siege line.",-184,411,20,134,2.12,-1.31)
 
 unit("skate","Missile hover","Light",118,7,25,19,
   "Launch a tracking rocket, then pull back.",-167,-437,10,103,2.17,-1.16)
 unit("osprey","Gunship","Heavy",305,17,41,29,
-  "Sustained fire from above. Keep clear of flak.",-269,20,15,173,2.14,-1.04)
+  "Sustained fire from above. Keep clear of flak.",-269,20,15,156,2.14,-1.04)
 
 roster.arc.air,roster.osprey.air=true,true
 

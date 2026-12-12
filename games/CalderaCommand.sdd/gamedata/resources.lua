@@ -16,5 +16,7 @@ return {graphics={
   groundfx={groundflash="groundflash.tga",groundring="groundring.tga",seismic="circles.tga",
             ionpressure="caldera/pressure.png"},
   projectiletextures=fx,smoke=smoke,
-  scars={"scars/scar1.tga","scars/scar2.tga"},
+  -- Recoil reads the packed red/green scar channels of these CC0 BAR bitmaps.
+  scars={"scars/scar1.bmp","scars/scar2.bmp","scars/scar3.bmp",
+         "scars/scar4.bmp","scars/scar5.bmp","scars/scar6.bmp"},
 }}

@@ -17,6 +17,8 @@ local function asset(path,magic)
     file:close()
     assert(header==magic,"bad file signature in "..path)
 end
+assert(#graphics.scars==6)
+for _,path in ipairs(graphics.scars) do asset("bitmaps/"..path,"BM") end
 local function sound(path)
     if path and path~="" then asset("sounds/"..path,"RIFF") end
 end

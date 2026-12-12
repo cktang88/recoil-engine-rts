@@ -10,9 +10,9 @@ local height = {wisp=14, strider=38, bastion=36, lance=21, citadel=98,
                 mite=8,kiln=22,needle=18,arc=11,mender=20,aegis=37,tempest=33,titan=87,
                 pike=13,jackal=14,lynx=29,locust=16,anvil=25,harrow=31,
                 breaker=31,warden=26,skate=14,osprey=21}
-local wheelbase={lance=14.4,tempest=23,aegis=23,needle=13,pike=10,jackal=10.1,
+local wheelbase={lance=14.4,tempest=23,aegis=23,needle=13,pike=6.8,jackal=10.1,
                  anvil=19.6,breaker=25,warden=14.65}
-local trackWidth={pike=5.8,anvil=11,breaker=14,jackal=4.8,warden=5.6,needle=5.6,tempest=9}
+local trackWidth={pike=4.2,anvil=11,breaker=14,jackal=4.8,warden=5.6,needle=5.6,tempest=9}
 local maxDistance = 2700
 local hidden=false
 local function clamp(v) return math.max(0, math.min(1,v)) end
