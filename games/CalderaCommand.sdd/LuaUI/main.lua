@@ -90,7 +90,15 @@ local flash
 local winner=-1
 local prior={}
 local timeCheck=0
-local cam={x=1200,z=2048,dist=1980,angle=0,pitch=2.53}
+local mapX,mapZ=Game.mapSizeX,Game.mapSizeZ
+local homeX,homeZ=unpack(cfg.bases[0])
+-- Match Recoil's Spring camera distance cap so Tab frames the full map.
+local maxZoom=math.max(mapX,mapZ)*1.333
+local function openingCamera()
+  -- Anchor to the Citadel. The units keep their size on a larger field.
+  return {x=homeX+670,z=homeZ+182,dist=2280,angle=0,pitch=2.60}
+end
+local cam=openingCamera()
 local function rule(key,default)
   return S.GetGameRulesParam(key) or default or 0
 end
@@ -117,8 +125,8 @@ local function camera(x,z,d,pitch,angle,delay)
                     rx=pitch,ry=angle,rz=0,dist=d},delay or 0)
 end
 local function pan(delay)
-  cam.x=clamp(cam.x,30,4066)
-  cam.z=clamp(cam.z,30,4066)
+  cam.x=clamp(cam.x,30,mapX-30)
+  cam.z=clamp(cam.z,30,mapZ-30)
   local pitch=cam.pitch
   if tracking then
     -- Lift the chase camera near tall structures. Restore the player's
@@ -235,6 +243,9 @@ local function hideDefaultUI()
 end
 hideDefaultUI()
 function GameStart()
+  -- Older installs default to depth softening, which hides the particles
+  -- on some GL drivers. Apply the same setting as a fresh installation.
+  S.SendCommands("softparticles 0")
   S.Echo("CALDERA battlefield",Game.mapName)
   ready=true
   song()
@@ -242,13 +253,42 @@ function GameStart()
 end
 if S.GetGameFrame()>0 then GameStart() end
 
--- The launcher can exercise the actual renderer without desktop input
--- automation. Keep the normal HUD and game rules active for this run.
+-- Exercise the renderer without desktop input. Show the normal HUD
+-- during deployment, then hide it for an unobstructed battle view.
 if tostring(S.GetModOptions().rendercheck)=="1" then
+  -- Prefer a nearby exchange over cutting between distant fronts. Only the
+  -- automated check runs this camera. No unit or fleet orders are changed.
+  local function frameBattle()
+    local bx,bz,range,best
+    for _,id in ipairs(S.GetTeamUnits(0)) do
+      local kind,_,target=S.GetUnitWeaponTarget(id,1)
+      if kind==1 then
+        local x,_,z=S.GetUnitPosition(id)
+        local tx,_,tz=S.GetUnitPosition(target)
+        if x and tx then
+          local a,b=(x+tx)/2,(z+tz)/2
+          local distance=math.sqrt((tx-x)^2+(tz-z)^2)
+          local score=math.sqrt((a-cam.x)^2+(b-cam.z)^2)+distance*.4
+          if not best or score<best then
+            bx,bz,range,best=a,b,distance,score
+          end
+        end
+      end
+    end
+    if not best then return end
+    cam.x,cam.z=bx,bz
+    cam.pitch,cam.dist=2.34,math.max(530,range*1.28+190)
+    pan(best>900 and 0 or 1.1)
+  end
   function GameFrame(f)
     if f==90 then deploy() end
-    if f==240 and playing then focus(2048,2048,1070) end
-    if f==1200 then
+    if f==210 and playing then
+      clean=true
+      cam.x,cam.z,cam.dist=cfg.nodes[3][1],cfg.nodes[3][2],1350
+      pan(2)
+    end
+    if playing and f>=300 and f<1800 and f%60==0 then frameBattle() end
+    if f==1800 then
       if playing then S.Echo("CALDERA graphics check complete") end
       quit()
     end
@@ -276,7 +316,7 @@ function Update(dt)
     drag,groups,prior,tracking=nil,{},{},nil
     if playing then
       page=1
-      cam={x=1310,z=2230,dist=2280,angle=0,pitch=2.60}
+      cam=openingCamera()
       pan(.7)
       notify("FLEET DEPLOYED    /    SECURING RELAYS")
     end
@@ -322,7 +362,7 @@ function Update(dt)
       -- Look across the real starting pads. All units share a single camera
       -- projection and use exactly the same distance meshes as in battle.
       local fit=math.max(1,1.6*vsy/vsx)
-      camera(846,1988,964*fit*zoom,2.64,-1.57+orbit)
+      camera(homeX+206,homeZ-60,964*fit*zoom,2.64,-1.57+orbit)
       return
     end
     local f=fleet[preview]
@@ -640,16 +680,17 @@ local function badge(i,x,y,r)
     diamond(x+r,y+r,4+math.sin(clock*7),red)
   end
 end
+local mapInset,mapSpan=24,206
 local function tacticalMap()
-  local size=206
-  panel(18,18,size+12,size+12)
-  image(needleMap and "needlepass.jpg" or "field.jpg",24,24,size,size,.69)
+  local size=mapSpan
+  panel(mapInset-6,mapInset-6,size+12,size+12)
+  image(needleMap and "needlepass.jpg" or "field.jpg",mapInset,mapInset,size,size,.69)
   for j=1,3 do
-    box(24,24+j*size/4,size,1,bright,.13)
-    box(24+j*size/4,24,1,size,bright,.13)
+    box(mapInset,mapInset+j*size/4,size,1,bright,.13)
+    box(mapInset+j*size/4,mapInset,1,size,bright,.13)
   end
   local function transform(x,z)
-    return 24+x*size/4096,24+(1-z/4096)*size
+    return mapInset+x*size/mapX,mapInset+(1-z/mapZ)*size
   end
   for side=0,1 do
     local c=palette[side]
@@ -679,7 +720,7 @@ local function tacticalMap()
   gl.BeginEnd(GL.LINE_LOOP,function()
     for _,p in ipairs({{0,0},{vsx-1,0},{vsx-1,vsy-1},{0,vsy-1}}) do
       local _,v=S.TraceScreenRay(p[1],p[2],true,false,true,true)
-      if type(v)=="table" then gl.Vertex(transform(clamp(v[1],0,4096),clamp(v[3],0,4096))) end
+      if type(v)=="table" then gl.Vertex(transform(clamp(v[1],0,mapX),clamp(v[3],0,mapZ))) end
     end
   end)
 end
@@ -711,7 +752,7 @@ local function topBar()
   text("+"..rule("income0").."/s",151,H-45,19,cyan)
   box(204,H-62,1,33,steel)
   text(rule("count0").." / "..cfg.limit,251,H-45,22,bright,"c")
-  hit(18,H-73,282,55,function() focus(640,2048,970) end,"Alloy   /   Income   /   Fleet strength     ·     Focus Citadel")
+  hit(18,H-73,282,55,function() focus(homeX,homeZ,970) end,"Alloy   /   Income   /   Fleet strength     ·     Focus Citadel")
   panel(18,H-106,282,32)
   local rate=rule("rate0",100)
   text("POWER   "..rule("demand0").." / "..rule("power0"),33,H-90,16,rate<100 and gold or dim)
@@ -756,11 +797,11 @@ local function productionBar(x,w)
     end
   end
   local pad=cfg.pads[factoryIndex]
-  local label=pad and "FACTORY  "..(pad.node and letters[pad.node] or pad.z<2048 and "N" or "S") or "CITADEL"
+  local label=pad and "FACTORY  "..(pad.node and letters[pad.node] or pad.z<homeZ and "N" or "S") or "CITADEL"
   panel(x,237,w,36)
   local hot=hit(x,237,186,36,function()
     if #lines==1 then notify("BUILD A FACTORY FOR MORE QUEUES") else choose(lines[pos%#lines+1]) end
-  end,"Cycle production lines   /   Right-click to focus",function() focus(pad and pad.x or 640,pad and pad.z or 2048,760) end)
+  end,"Cycle production lines   /   Right-click to focus",function() focus(pad and pad.x or homeX,pad and pad.z or homeZ,760) end)
   box(x,237,186,36,hot and steel or ink)
   text(label,x+14,255,17,bright)
   text(pos.."/"..#lines.."  >",x+172,255,16,cyan,"r")
@@ -1021,8 +1062,9 @@ function battlefield()
 end
 
 local function fieldPoint(x,y)
-  if not clean and x/scale>=24 and x/scale<=230 and y/scale>=24 and y/scale<=230 then
-    return {(x/scale-24)*4096/206,0,(230-y/scale)*4096/206},true
+  local u,v=(x/scale-mapInset)/mapSpan,(y/scale-mapInset)/mapSpan
+  if not clean and u>=0 and u<=1 and v>=0 and v<=1 then
+    return {u*mapX,0,(1-v)*mapZ},true
   end
   local _,p=S.TraceScreenRay(x,y,true,false,false,true)
   return p,false
@@ -1131,7 +1173,7 @@ function MouseWheel(up)
       cam.x=cam.x+(p[1]-cam.x)*.19
       cam.z=cam.z+(p[3]-cam.z)*.19
     end
-    cam.dist=clamp(cam.dist*(up and .81 or 1/.81),82,5450)
+    cam.dist=clamp(cam.dist*(up and .81 or 1/.81),82,maxZoom)
     pan(.12)
   end
   return true
@@ -1200,8 +1242,8 @@ function KeyPress(key,mods,repeating)
     else
       notify("SELECT A UNIT TO FOLLOW")
     end
-  elseif key==32 then cam.pitch=2.60 focus(640,2048,995)
-  elseif key==9 then cam.angle,cam.pitch=0,3.025 focus(2048,2048,5450)
+  elseif key==32 then cam.pitch=2.60 focus(homeX,homeZ,995)
+  elseif key==9 then cam.angle,cam.pitch=0,3.025 focus(mapX/2,mapZ/2,maxZoom)
   elseif key==97 and mods.ctrl then selectUnits(S.GetTeamUnits(0))
   elseif key==120 then selectUnits({})
   elseif key==97 or key==119 or key==115 or key==100 or key==113 or key==101 then

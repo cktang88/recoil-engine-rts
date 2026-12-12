@@ -5,6 +5,8 @@ uniform sampler2D field;
 uniform vec4 finishParams; // local ground, paint offset.xy, projected diameter / height
 uniform vec3 livery;
 uniform vec3 cameraPos;
+uniform vec4 hitPatch;
+uniform vec4 hitMotion;
 uniform float seconds;
 uniform int lampCount;
 uniform vec4 lightPos[4]; // world xyz and reciprocal range
@@ -135,5 +137,18 @@ void main(){
     bright=min(bright,limit)+.12*max(bright-limit,vec3(0.));
     color=mix(color,bright,fieldView*(1.-smoothstep(.19,.72,m.r)));
     color=mix(color,vec3(.4,.425,.465),smoothstep(1100.,6100.,dist)*.11);
+    // The initial hot glint cools into a smaller copper mark. A stun
+    // discharges blue across the edges of the panels instead.
+    if (hitPatch.w!=0.) {
+        vec3 dp=cameraPos-eye-hitPatch.xyz;
+        float h=abs(hitPatch.w);
+        float radius=clamp(.46/hitMotion.w,9.,39.)*(1.+.34*tiny);
+        float q=dot(dp,dp)/sq(radius);
+        float spot=exp2(-q*2.4);
+        float metalEdge=.45+.55*pow(1.-nv,1.7);
+        vec3 hot=vec3(1.,.19+.51*min(h,1.),.055+.31*h);
+        if(hitPatch.w<0.) hot=vec3(.29,.72,1.);
+        color+=hot*h*(spot*1.48+exp2(-q*.4)*metalEdge*.71+.17*tiny);
+    }
     gl_FragColor=vec4(color,1.);
 }

@@ -3,8 +3,13 @@ local S=Spring
 local sin,cos,sqrt,max,min=math.sin,math.cos,math.sqrt,math.max,math.min
 local color,uv,vertex=gl.Color,gl.TexCoord,gl.Vertex
 local tempest,lance,titan={life=38},{life=17},{life=13}
+local lightRound={life=2.6,width=1.8}
+local burstRound={life=3.1,width=2.5}
+local heavyRound={life=4,width=3.4}
 local types={}
-for name,profile in pairs({tempest=tempest,lance=lance,titan=titan}) do
+for name,profile in pairs({tempest=tempest,lance=lance,titan=titan,
+    mite=lightRound,wisp=lightRound,strider=burstRound,citadel=burstRound,
+    bastion=heavyRound,kiln=heavyRound}) do
   types[UnitDefNames[name].weapons[1].weaponDef]=profile
 end
 
@@ -16,7 +21,7 @@ local frame,now=-1,0
 local function sample(id,profile,x,y,z)
   local p=active[id]
   if p and (p.profile~=profile or frame-p.at>6 or
-      (x-p.x)^2+(y-p.y)^2+(z-p.z)^2>(32*(frame-p.at)+8)^2) then
+      (x-p.x)^2+(y-p.y)^2+(z-p.z)^2>(42*(frame-p.at)+8)^2) then
     active[id]=nil
     p=nil
   end
@@ -152,6 +157,12 @@ local function trail(p)
         strip(spine,x,y,z,tx,ty,tz,1,.36,.045,9*scale*a,9*scale*b,.83*a,.83*b)
         strip(coil,x,y,z,tx,ty,tz,1,.83,.48,3.8*scale*a,3.8*scale*b,.88*a*a,.88*b*b)
       end
+    elseif profile.width then
+      -- Short phosphor trace behind a visible round, fading at the tail.
+      local a,b=1-t,1-u
+      local w=profile.width*scale
+      strip(spine,x,y,z,tx,ty,tz,1,.8,.43,w*a,w*b,.95*a,.95*b)
+      strip(coil,x,y,z,tx,ty,tz,1,.34,.06,w*2.4*a,w*2.4*b,.32*a*a,.32*b*b)
     elseif profile==lance then
       local a,b=1-t,1-u
       strip(spine,x,y,z,tx,ty,tz,1,.66,.14,4*scale*a,4*scale*b,.95*a,.95*b)

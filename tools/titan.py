@@ -3,7 +3,7 @@ from math import sin, cos, pi, tau
 import numpy as np
 from surface import Surface
 from models import WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW, GOLD, RED, LIGHT, NAVY
-from bastion import frame
+from bastion import anchor_rim, frame
 
 
 def plate(m, rows, mat):
@@ -183,9 +183,14 @@ def outboard(m,s):
         m.vents(0,10.2,-10.4,11,6,6)
         m.grille(0,-.15,-16.4,13,9,10)
         for z,r,h,c in [(13,6.37,15,ARMOR),(19,5.56,11,STEEL),(29,4.53,22,DARK),
-                        (34,4.73,4,GRAY),(41,3.71,16,STEEL),(50,4.62,8,ARMOR),
-                        (54.2,3.94,.92,GRAY),(54.76,3.05,.38,BLACK),(55,1.91,.27,DARK)]:
+                        (34,4.73,4,GRAY)]:
             m.disc((0,0,z),r,h,c,'z',16,bevel=.095)
+        slide=m.child('slide' if s<0 else 'slide2',(0,0,0))
+        for z,r,h,c in [(41,3.71,16,STEEL),(50,4.62,8,ARMOR),
+                        (54.2,3.94,.92,GRAY),(54.76,3.05,.38,BLACK),(55,1.91,.27,DARK)]:
+            slide.disc((0,0,z),r,h,c,'z',16,bevel=.095)
+        anchor_rim(slide)
+        slide.child('muzzle' if s<0 else 'muzzle2',(0,0,55.4))
         for side in (-1,1):
             m.box((side*5.9,0,20.5),(2,10,22),GRAY,.15,(0,side*-.065,0))
             for j in range(6):
@@ -326,7 +331,6 @@ def titan():
         maintenance(t,s)
         arm=p.swivel(s,(41*s,0,0))
         outboard(arm,s)
-        arm.child('muzzle' if i==1 else 'muzzle2',(41*s,0,55.4))
     return root
 
 

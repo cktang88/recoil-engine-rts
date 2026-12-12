@@ -4,11 +4,11 @@ from math import tau, pi
 if __package__:
     from .models import WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW, GOLD, RED, LIGHT, NAVY
     from .surface import Surface
-    from .bastion import frame, lathe
+    from .bastion import anchor_rim, frame, lathe
 else:
     from models import WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW, GOLD, RED, LIGHT, NAVY
     from surface import Surface
-    from bastion import frame, lathe
+    from bastion import anchor_rim, frame, lathe
 
 
 def radiator(m, center, r, rotating=True):
@@ -227,11 +227,14 @@ def defense(t):
     for i in range(8):
         with frame(p,(0,0,0),(0,0,i*tau/8)):
             p.box((0,3.43,13.9),(1.44,1.18,8.36),DARK,.14)
-    for z,r,h,c in ((9,4.6,1.5,NAVY),(10,4.25,.72,GOLD),(18,3.95,1.7,TEAM),
-                    (22.9,3.54,4.7,ARMOR),(25.4,3.4,1,GRAY),(26,2.57,.44,BLACK),
-                    (26.25,1.69,.25,GOLD),(26.4,1.35,.3,DARK),(26.55,.77,.18,RED)):
+    for z,r,h,c in ((9,4.6,1.5,NAVY),(10,4.25,.72,GOLD),(18,3.95,1.7,TEAM)):
         p.disc((0,0,z),r,h,c,'z',16)
-    p.child('muzzle',(0,0,26.7))
+    slide=p.child('slide',(0,0,0))
+    for z,r,h,c in ((22.9,3.54,4.7,ARMOR),(25.4,3.4,1,GRAY),(26,2.57,.44,BLACK),
+                    (26.25,1.69,.25,GOLD),(26.4,1.35,.3,DARK),(26.55,.77,.18,RED)):
+        slide.disc((0,0,z),r,h,c,'z',16)
+    anchor_rim(slide)
+    slide.child('muzzle',(0,0,26.7))
 
 
 def search_array(m):

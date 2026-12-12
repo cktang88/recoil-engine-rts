@@ -6,7 +6,7 @@ local function noop() end
 gadget={}
 gadgetHandler={IsSyncedCode=function() return true end}
 VFS={Include=function(path) return dofile(root..path) end}
-Game={mapSizeX=4096,mapSizeZ=4096}
+Game={mapSizeX=6144,mapSizeZ=6144}
 CMD={MOVE=1,FIGHT=2,STOP=3,ATTACK=4,GUARD=5,MOVE_STATE=6,FIRE_STATE=7}
 local cfg=VFS.Include("config.lua")
 function lowerkeys(t) return t end
@@ -45,7 +45,7 @@ Spring={
         end
         return ids
     end,
-    GetTeamUnits=function(team) return Spring.GetUnitsInCylinder(0,0,8000,team) end,
+    GetTeamUnits=function(team) return Spring.GetUnitsInCylinder(0,0,Game.mapSizeX+Game.mapSizeZ,team) end,
     RevertHeightMap=noop, SetUnitBlocking=noop, SetUnitNeutral=noop, SetGlobalLos=noop, SetUnitAlwaysVisible=noop,
 }
 local function send(msg) gadget:RecvLuaMsg(msg,0) end

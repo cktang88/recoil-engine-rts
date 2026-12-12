@@ -30,7 +30,13 @@ aggregate()
 if '--detail-only' in sys.argv:
     sys.exit(0)
 
-N = 4096
+# One diffuse texel per world unit, eight world units per terrain square.
+# SMF stores corner heights and half-resolution type and metal grids.
+N = 6144
+squares = N // 8
+vertices = squares + 1
+tiles_per_side = N // 32
+assert N % 512 == 0
 z,x = np.ogrid[:N,:N]
 z,x = z.astype('f'),x.astype('f')
 
@@ -41,19 +47,23 @@ def noise(k):
 def clamp(a):
     return np.clip(a,0,1)
 
-bases = [(640,2048), (3456,2048)]
-nodes = [(1184,1248),(2912,1248),(2048,2048),(1184,2848),(2912,2848)]
-# Preserve the original formation cutouts in the scatter sequence. The wider
-# roster's inspection bays are cleared below, after drawing each heading.
-spawns = [(890,z) for z in range(1868,2229,120)] + [(802,2048),(740,2228)]
-spawns += [(990,z) for z in range(1928,2169,120)]
-spawns += [(N-a,b) for a,b in spawns]
+bases = [(960,3072), (5184,3072)]
+nodes = [(1776,1872),(4368,1872),(3072,3072),(1776,4272),(4368,4272)]
+# Keep both deployment bays and every production footprint level. Factories
+# have a wider apron than generators and extractors. These are world units,
+# so the width of a road still matches the same number of vehicles.
+home_pads = [(x,z,r) for z in (2220,3924) for x,r in ((1020,86),(1212,86),(1428,110))]
+home_pads += [(N-x,z,r) for x,z,r in home_pads]
+forward_pads = [(a+dx,b+(-336 if i<3 else 336),r)
+                for i,(a,b) in enumerate(nodes) for dx,r in ((-228,86),(216,110))]
+sites = home_pads + forward_pads
+
 broad, medium, fine = noise(9),noise(37),noise(141)
 stone = abs(medium)*0.52 + abs(fine)*0.28 + abs(noise(307))*0.16 + abs(noise(612))*0.08
 edge = np.minimum(np.minimum(x,N-x),np.minimum(z,N-z))
-peaks = clamp((562-edge + 124*broad)/550)
-for a,b in [(2010,1000),(2086,3096),(1280,2048),(2816,2048)]:
-    peaks += .56*clamp(1-np.hypot(x-a,z-b)/355 + medium*.08)
+peaks = clamp((843-edge + 186*broad)/825)
+for a,b in [(3015,1500),(3129,4644),(1920,3072),(4224,3072)]:
+    peaks += .56*clamp(1-np.hypot(x-a,z-b)/532.5 + medium*.08)
 paths = np.full((N,N),10000,'f')
 lanes = [(0,2),(0,5),(1,3),(1,6),(2,4),(3,4),(4,5),(4,6),(2,5),(3,6),(0,1)]
 for i,j in lanes:
@@ -61,28 +71,30 @@ for i,j in lanes:
     c,d = (bases+nodes)[j]
     t = clamp(((x-a)*(c-a)+(z-b)*(d-b))/((a-c)**2+(b-d)**2))
     paths = np.minimum(paths,np.hypot(x-a-(c-a)*t,z-b-(d-b)*t))
-pad = np.minimum.reduce([np.hypot(x-a,z-b)-(200 if (a,b) in bases else 100) for a,b in bases+nodes])
-height = 38+(peaks**1.8*360*(1.15-stone*.41)+broad*8+medium*3+fine*.8)*clamp(pad/140)*(.37+.63*clamp(paths/160))
+del t, edge
+# Blend into the original surface with zero slope at both ends. Update
+# local rectangles for each industrial pad instead of a full-map array.
+pad = np.maximum(np.abs(z-N//2)-600, np.abs(np.minimum(x,N-x)-1100)-440)
+for a,b,r in [(a,b,200) for a,b in nodes] + sites:
+    box = np.s_[b-r-160:b+r+161, a-r-160:a+r+161]
+    v,u = np.ogrid[-r-160:r+161,-r-160:r+161]
+    np.minimum(pad[box], np.hypot(u,v)-r, out=pad[box])
+wt = clamp(pad/144)
+wt = wt*wt*(3-2*wt)
 if needle:
     # Original Spring terrain from qray and eronoobos. See the map credits.
-    # Keep the two diagonal mesas and the asymmetric routes around them.
+    # Resample the 14x12 source to 12x12 with the prior vertical
+    # scale, keeping the two mesas and asymmetric routes around them.
     source = Image.open('tools/terrain/needle-height.png').convert('F')
     field = np.asarray(source.resize((N,N), Image.Resampling.BICUBIC))
     relief = np.maximum(0, field*(550+120)/65535 - 120)
-    # The 14x12 source is resampled to 8x8. Scale vertical distances too,
-    # fill the starting bays and the original center pool, and grade the
-    # transitions around relay sites. Leave cliffs elsewhere intact.
-    bays = np.maximum(np.abs(z-2048)-626, np.abs(np.minimum(x,N-x)-780)-412)
-    flats = np.minimum(bays,pad-86)
-    for i,(a,b) in enumerate(nodes):
-        for offset in (-152,144):
-            flats = np.minimum(flats,np.hypot(x-a-offset,z-b-(-224 if i<3 else 224))-86)
-    wt=clamp(flats/144)
-    height=38+(relief*.58+fine*.52+medium*1.7-5)*wt*wt*(3-2*wt)
-    del field,relief,flats,bays,wt
-# Recoil samples a 513x513 height field at eight world units per vertex.
-# Work in that space for slope and horizon lighting, then shade the texels.
-hmap = np.array(Image.fromarray(height).resize((513,513)))
+    height = 38+(relief*.58+fine*.52+medium*1.7-5)*wt
+    del field, relief
+else:
+    height = 38+(peaks**1.8*360*(1.15-stone*.41)+broad*8+medium*3+fine*.8)*wt*(.37+.63*clamp(paths/160))
+del wt
+# Work in Recoil's height grid for slope and horizon lighting.
+hmap = np.array(Image.fromarray(height).resize((vertices,vertices)))
 def expand(field):
     return np.asarray(Image.fromarray(field).resize((N,N),Image.Resampling.BICUBIC))
 
@@ -92,7 +104,7 @@ horizon = np.zeros_like(hmap)
 h = np.pad(hmap,40,mode="edge")
 for d in [1,2,4,8,16,24,36]:
     u,v = 40-d,40-round(d*.74)
-    horizon = np.maximum(horizon,(h[v:v+513,u:u+513]-hmap)/d)
+    horizon = np.maximum(horizon,(h[v:v+vertices,u:u+vertices]-hmap)/d)
 shade = expand(np.clip((dx*.65+dz*.48)*38,-36,36) - clamp((horizon-7)/6)*28)
 
 def blend(a,b,t):
@@ -101,32 +113,36 @@ def blend(a,b,t):
 
 # The valley changes from blue-green pine litter to dry amber alpine grass.
 # Broken bands of dark strata emerge through the snow on steeper ridges.
-grit, grain = noise(1024),noise(N)
-turf = noise(312)
-meadow = .36*broad+.18*medium+.19*fine+.09*turf+.04*grit
-color = blend([40,76,65],[102,127,72],.69+meadow)
-color = blend(color,[176,149,87],(meadow-.06)*2.25)
-color = blend(color,[171,121,63],(turf-.84)*.47+fine*.15)
-strata = np.sin(height*.25+x*.055+z*.026+fine*.53+grit*.17)
+grit, grain = noise(N//4),noise(N)
+turf = noise(468)
 rock = clamp((height-68)/45+slope*1.55+stone*.54+grit*.10-.39)
-slate = blend([51,58,68],[134,139,141],.44+strata*.23+medium*.13+fine*.16+grit*.10)
-color = blend(color,slate,rock)
-del slate
-frost = clamp((height-97)/43 - slope*.73 + fine*.25+strata*.13+grit*.09+medium*.23)
-color = blend(color,[214,224,232],frost)
-color += ((grit*7 + grain*7 + fine*4 + medium*5 - stone*12 + 6)*(1-frost*.65) + shade)[:,:,None]
-
 if needle:
     # Preserve the original sand, rock and dune details. Cool and darken
     # the sand so team markings remain readable against the brighter floor.
-    desert=np.asarray(Image.open('tools/terrain/needle-color.jpg'),dtype='f')
+    desert=np.asarray(Image.open('tools/terrain/needle-color.jpg').resize((N,N),Image.Resampling.LANCZOS),dtype='f')
     color=desert*np.array([.61,.65,.7],dtype='f')
     color+=(shade*.85+grain*3+fine*2)[:,:,None]
     frost=np.zeros_like(height)
     del desert
+else:
+    meadow = .36*broad+.18*medium+.19*fine+.09*turf+.04*grit
+    color = blend([40,76,65],[102,127,72],.69+meadow)
+    color = blend(color,[176,149,87],(meadow-.06)*2.25)
+    del meadow
+    color = blend(color,[171,121,63],(turf-.84)*.47+fine*.15)
+    strata = np.sin(height*.25+x*.055+z*.026+fine*.53+grit*.17)
+    slate = blend([51,58,68],[134,139,141],.44+strata*.23+medium*.13+fine*.16+grit*.10)
+    color = blend(color,slate,rock)
+    del slate
+    frost = clamp((height-97)/43 - slope*.73 + fine*.25+strata*.13+grit*.09+medium*.23)
+    del strata
+    color = blend(color,[214,224,232],frost)
+    color += ((grit*7 + grain*7 + fine*4 + medium*5 - stone*12 + 6)*(1-frost*.65) + shade)[:,:,None]
+del broad, stone, shade
 # Windblown shale on the verges; the paved section is painted later.
 road = paths+medium*5+fine*1.8+grit*.45
 width = clamp((155-road+turf*7+grain*2)/89)
+del road
 color = blend(color,[89,92,96],width*.76)
 color += (width*(grit*5+grain*5+fine*4+medium*5))[:,:,None]
 # Tame saturated ground cover around the battle area.
@@ -145,14 +161,11 @@ def scatter(kind,cx,cz,count,spread):
         if not (65<px<N-65 and 65<pz<N-65): continue
         if needle and (height[pz,px]<50 or any(math.hypot(px-a,pz-b)<360 for a,b in nodes)): continue
         if occupied[pz,px] or paths[pz,px]<104 or pad[pz,px]<142: continue
-        if any(math.hypot(px-a,pz-b)<112 for a,b in spawns): continue
         if kind==0 and (slope[pz,px]>.73 or height[pz,px]>100): continue
         if kind==1 and (slope[pz,px]>1.45 or height[pz,px]>185): continue
         r = 21 if kind==0 else 32
         occupied[pz-r:pz+r,px-r:px+r] = True
         heading = decor.integers(-32768,32768)
-        # Leave both embarkation zones and close-up camera paths unobstructed.
-        if 500<=min(px,N-px)<=1170 and 1450<=pz<=2580: continue
         instances.append(pack('<i5f',kind,px,height[pz,px],pz,heading,1))
         shadow[pz-44:pz+45,px-44:px+45] += kernel[kind]
 
@@ -163,12 +176,14 @@ kernel = [.45*np.exp(-(dx**2+dz**2)/600),.60*np.exp(-(dx**2+dz**2)/820)]
 for center in [(645,1610),(705,2470),(3451,2486),(3391,1626),
                (2000,1090),(2096,3006),(1700,1710),(2396,2386),
                (1440,2490),(2656,1606),(2110,860),(1986,3236)]:
+    center = tuple(round(c*1.5) for c in center)
     scatter(1,*center,6,67)
     scatter(0,*center,17,88)
-for cx,cz in decor.integers(100,N-100,(240,2)):
-    if min(cx,cz,N-cx,N-cz)<820 or peaks[cz,cx]>.05:
+for cx,cz in decor.integers(100,N-100,(490,2)):
+    if min(cx,cz,N-cx,N-cz)<1230 or peaks[cz,cx]>.05:
         scatter(1,cx,cz,4,72)
         scatter(0,cx,cz,11,77)
+del peaks, paths, pad, occupied
 color *= (1-.74*clamp(shadow))[:,:,None]
 features = pack('<2i',2,len(instances))+b'pine\0basalt\0'+b''.join(instances)
 print("Scenery:",sum(i[0]==0 for i in instances),"pines,",sum(i[0]==1 for i in instances),"basalt groups")
@@ -249,7 +264,7 @@ for i,j in lanes:
 # junction. Mirrored panels keep both deployment areas legible.
 for side in (1,-1):
     def p(u,v):
-        return (u if side==1 else N-u,2048+v)
+        return (u+320 if side==1 else N-u-320, N//2+v)
     perimeter = [(425,-134),(535,-244),(535,-374),(645,-484),(880,-484),
                  (938,-536),(1065,-536),(1110,-491),(1110,397),(1010,497),
                  (662,497),(535,370),(535,244),(425,134)]
@@ -294,7 +309,7 @@ def point(cx,cz,r,angle):
     return round(cx+r*math.cos(angle)),round(cz+r*math.sin(angle))
 
 for a,b in nodes:
-    reach = 254 if a==2048 else 194
+    reach = 254 if a==N//2 else 194
     angles = [(i+.5)*math.pi/4 for i in range(8)]
     poly = [point(a,b,reach,theta) for theta in angles]
     cover.polygon(poly,fill=255)
@@ -328,6 +343,7 @@ if needle:
     # Allow the road to disappear under steep rock, keeping the industrial
     # launch pads and approach roads distinct from the desert surface.
     coverage*=clamp((68-height)/24)*clamp((.5-slope)*4)
+del shadow, height, slope, stain, grain, grit, fine, medium
 color=blend(color,paved,coverage)
 del paved, surface, ink, edgefade
 im = Image.fromarray(np.uint8(np.clip(color,0,255)))
@@ -335,7 +351,7 @@ draw = ImageDraw.Draw(im,'RGBA')
 del color
 
 # Sparse bent alpine grass. Each tuft shares a local wind direction.
-for px,pz in decor.integers(2,N-2,(0 if needle else 94000,2)).tolist():
+for px,pz in decor.integers(2,N-2,(0 if needle else 211500,2)).tolist():
     if coverage[pz,px]>.34 or width[pz,px]>.63 or rock[pz,px]>.32: continue
     wind = int(turf[pz,px]*2)
     for j in range(4):
@@ -346,7 +362,7 @@ for px,pz in decor.integers(2,N-2,(0 if needle else 94000,2)).tolist():
 
 # Gravel fans. Vary the silhouette of each stone. Scree accumulates at
 # the verge, while the wheel tracks stay clear.
-for px,pz in decor.integers(1,N-1,(122000,2)).tolist():
+for px,pz in decor.integers(1,N-1,(274500,2)).tolist():
     if coverage[pz,px]>.62 or frost[pz,px]>.4: continue
     density = max(rock[pz,px],width[pz,px]*.38)
     if decor.random()>.16+density*.64: continue
@@ -366,6 +382,16 @@ for px,pz in decor.integers(1,N-1,(122000,2)).tolist():
             c,d = rim[i-1]
             face = (235,226,199,68) if a+b+c+d < (px+pz)*2 else (23,30,39,93)
             draw.polygon([(px+1,pz),(a,b),(c,d)],fill=face)
+
+# Recessed sockets for the factories and resource buildings. Leave the center
+# quiet for the placement icon and the perimeter visible after construction.
+for a,b,r in sites:
+    outer=r-7
+    for radius,tint,w in ((outer,(23,28,34,180),7),(outer-1,(163,177,187,133),2),
+                          (outer-10,(22,31,42,170),4)):
+        draw.ellipse((a-radius,b-radius,a+radius,b+radius),outline=tint,width=w)
+    for angle in range(0,360,45):
+        draw.arc((a-outer,b-outer,a+outer,b+outer),angle-5,angle+5,fill=(226,174,84,180),width=5)
 
 for a,b in nodes+bases:
     r = 200 if (a,b) in bases else 100
@@ -402,15 +428,15 @@ def dxt(n):
     return f.getvalue()[128:]
 
 tiles = []
+count=tiles_per_side**2
 for k in [8,4,2,1]:
-    blocks=np.frombuffer(dxt(512*k),dtype='u1').reshape(128,k,128,k,8)
-    tiles.append(blocks.transpose(0,2,1,3,4).reshape(128**2,-1))
-count=128**2
+    blocks=np.frombuffer(dxt(tiles_per_side*4*k),dtype='u1').reshape(tiles_per_side,k,tiles_per_side,k,8)
+    tiles.append(blocks.transpose(0,2,1,3,4).reshape(count,-1))
 (out/(stem+'.smt')).write_bytes(pack('<16s4i',b'spring tilefile',1,count,32,1)+np.hstack(tiles).tobytes())
 mini = b''.join(dxt(1024>>i) for i in range(9))
 assert len(mini)==699048
-sections = [np.uint16(np.clip(hmap*128,0,65535)).astype('<u2').tobytes(), bytes(256**2),
+sections = [np.uint16(np.clip(hmap*128,0,65535)).astype('<u2').tobytes(), bytes((squares//2)**2),
             pack('<3i',1,count,count)+(stem+'.smt\0').encode()+np.arange(count,dtype='<i4').tobytes(),
-            mini,bytes(256**2),features]
+            mini,bytes((squares//2)**2),features]
 offsets = np.cumsum([80]+[len(i) for i in sections[:-1]])
-(out/(stem+'.smf')).write_bytes(pack('<16s7i2f7i',b'spring map file',1,708153 if needle else 708152,512,512,8,8,32,0,512,*offsets,0)+b''.join(sections))
+(out/(stem+'.smf')).write_bytes(pack('<16s7i2f7i',b'spring map file',1,708155 if needle else 708154,squares,squares,8,8,32,0,512,*offsets,0)+b''.join(sections))

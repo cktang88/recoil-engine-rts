@@ -13,5 +13,5 @@ return {
     unitAmbientColor={0.27,0.39,0.54}, unitDiffuseColor={1,0.84,0.66},
     unitSpecularColor={1,0.94,0.89}, unitShadowDensity=0.82,
   },
-  teams={[0]={startPos={x=640,z=2048}}, [1]={startPos={x=3456,z=2048}}},
+  teams={[0]={startPos={x=960,z=3072}}, [1]={startPos={x=5184,z=3072}}},
 }

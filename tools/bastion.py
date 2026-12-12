@@ -272,6 +272,15 @@ def carapace(t):
         t.lod_anchors.extend(tip+i for i in (0,18,20,22,24,45))
 
 
+def anchor_rim(slide):
+    """Keep the moving tip centered on its marker as the mesh simplifies."""
+    xyz=np.asarray(slide.verts)[:,:3]
+    rim=np.flatnonzero(xyz[:,2] > xyz[:,2].max()-.002)
+    for axis in (0,1):
+        coords=xyz[rim,axis]
+        slide.lod_anchors.extend((rim[coords.argmin()],rim[coords.argmax()]))
+
+
 def emitter(p,s):
     with frame(p,(s*17.4,0,0)):
         p.loft([(s*1.37,3.5,-20,3.5,3),(s*1.44,2.74,-16,6.4,6.14),
@@ -320,17 +329,21 @@ def emitter(p,s):
         for x in (-4.1,4.1):
             for y in (-3.63,3.63):
                 stud(p,(x,y,17.59),.48,.69,STEEL)
-        for z,r,h,c in [(18.1,5.14,1.54,DARK),(20.41,4.17,4.22,STEEL),
+        flange(p,18.1,5.14,1.54,DARK,16)
+        slide=p.child('slide' if s>0 else 'slide2',(0,0,0))
+        for z,r,h,c in [(20.41,4.17,4.22,STEEL),
                         (23.46,4.43,3.7,ARMOR),(25.97,4.12,1.58,TEAM),
                         (28.1,4.65,3.11,DARK),(30.15,4.48,1.41,GRAY),
                         (31.03,3.71,.67,BLACK),(31.39,2.99,.24,ARMOR),
                         (31.54,2.64,.18,DARK),(31.67,1.49,.19,GOLD),
                         (31.78,1.24,.19,BLACK),(31.87,.47,.09,RED)]:
-            flange(p,z,r,h,c,16)
+            flange(slide,z,r,h,c,16)
         for i in range(8):
-            with frame(p,(0,0,0),(0,0,tau*i/8)):
-                p.box((0,4.38,23.51),(1.82,.84,8.59),ARMOR,.12)
-                stud(p,(0,3.84,30.97),.26,.54,STEEL)
+            with frame(slide,(0,0,0),(0,0,tau*i/8)):
+                slide.box((0,4.38,23.51),(1.82,.84,8.59),ARMOR,.12)
+                stud(slide,(0,3.84,30.97),.26,.54,STEEL)
+        anchor_rim(slide)
+        slide.child('muzzle' if s>0 else 'muzzle2',(0,0,31.96))
         p.ram((s*6,-1,3.2),(s*4.61,-1,18.4),.91)
         hatch(p,s,shell)
 
@@ -346,7 +359,6 @@ def bastion():
     for s in (-1,1):
         arm=pitch.swivel(s,(s*17.4,0,0))
         emitter(arm,s)
-        arm.child('muzzle' if s>0 else 'muzzle2',(s*17.4,0,31.96))
     return model
 
 

@@ -86,6 +86,15 @@ if [[ "$w" == 1280 && "$h" == 800 ]]; then
         xdotool click 1
         sleep .6
     }
+    click_map() {
+        # World coordinates of the northern base sites on the 12 × 12 map.
+        local px py
+        read -r px py < <(awk -v x="$1" -v z="$2" 'BEGIN {
+            s=1280/1360
+            print int((24+x*206/6144)*s+0.5),int(800-(24+(1-z/6144)*206)*s+0.5)
+        }')
+        click_hud "$px" "$py"
+    }
     sleep 2
     click_hud 1199 642
     click_hud 290 561
@@ -93,10 +102,10 @@ if [[ "$w" == 1280 && "$h" == 800 ]]; then
     wait_for_graphics "CALDERA terrain order, RAISE    /    WORK STARTED"
     wait_for_graphics "CALDERA dynamic light, launch"
     click_hud 634 606
-    click_hud 67 653
+    click_map 1428 2220
     click_hud 303 608
-    click_hud 55 653
-    click_hud 62 653
+    click_map 1020 2220
+    click_map 1212 2220
     xdotool mousemove --window "$window" 640 400
     xdotool click --repeat 5 --delay 480 4
     wait_for_graphics "CALDERA factory online"
@@ -124,6 +133,9 @@ wait_for_graphics "Speed set to 0.2"
 xdotool key t
 wait_for_graphics "Speed set to 1.0"
 snapshot_graphics interface
+xdotool key Tab
+sleep .8
+snapshot_graphics overview
 # Quit from the pause panel. Recoil must finish releasing the GL context
 # before the virtual display shuts down. Inspect the log after it exits.
 quit_y=$(awk -v w="$w" -v h="$h" 'BEGIN {s=w/1360; if (h/810<s) s=h/810; print int(h/2+149*s)}')

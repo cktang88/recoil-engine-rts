@@ -1,7 +1,7 @@
 """Lance siege crawler. Generate its articulated S3O with python tools/lance.py."""
 from math import cos, sin, pi, tau
 
-from bastion import frame
+from bastion import anchor_rim, frame
 from models import WHITE, GRAY, ARMOR, DARK, BLACK, STEEL, TEAM, GLOW, GOLD, RED, LIGHT, NAVY
 from surface import Surface
 from titan import plate
@@ -254,17 +254,20 @@ def projector(p):
         p.box((0,2.56,z),(3.27,.16,.74),WHITE,0)
     # Exposed dark segment and stepped, clipped end cap keep the tip distinct
     # from the long painted section even at the far detail level.
-    for z,r,h,c in [(32.29,2.79,1.35,ARMOR),(33.47,2.35,1.27,STEEL),
-                    (38.41,1.94,9.41,DARK),(35.31,2.06,.71,GRAY),
+    p.disc((0,0,32.29),2.79,1.35,ARMOR,'z',16)
+    p.disc((0,0,33.47),2.35,1.27,STEEL,'z',16)
+    slide=p.child("slide",(0,0,0))
+    for z,r,h,c in [(38.41,1.94,9.41,DARK),(35.31,2.06,.71,GRAY),
                     (41.84,2.46,1.24,GRAY)]:
-        p.disc((0,0,z),r,h,c,'z',16)
-    p.box((0,0,44.97),(5.3,5.21,5.52),ARMOR,.18,lean=-.63)
-    p.disc((0,0,47.49),2.05,.61,DARK,'z',16)
-    p.disc((0,0,47.77),1.42,.18,BLACK,'z',14,bevel=0)
+        slide.disc((0,0,z),r,h,c,'z',16)
+    slide.box((0,0,44.97),(5.3,5.21,5.52),ARMOR,.18,lean=-.63)
+    slide.disc((0,0,47.49),2.05,.61,DARK,'z',16)
+    slide.disc((0,0,47.77),1.42,.18,BLACK,'z',14,bevel=0)
     for s in (-1,1):
         for j in (0,1,2):
-            p.box((s*2.6,0,43.39+1.27*j),(.34,2.79,.73),BLACK,0,(.18,0,0))
-    p.child("muzzle",(0,0,47.9))
+            slide.box((s*2.6,0,43.39+1.27*j),(.34,2.79,.73),BLACK,0,(.18,0,0))
+    anchor_rim(slide)
+    slide.child("muzzle",(0,0,47.9))
 
 
 def lance():

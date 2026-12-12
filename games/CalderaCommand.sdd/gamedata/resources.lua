@@ -4,7 +4,7 @@ for _,name in ipairs({"circularthingy","laserend","laserfalloff","randdots",
   "smoketrail","wake","flare","explo","explofade","flame","muzzleside","muzzlefront"}) do
   fx[name]=name..".tga"
 end
-for _,name in ipairs({"nova","aura","jet","streak","shard","vortex","fireball"}) do
+for _,name in ipairs({"nova","aura","jet","discharge","streak","shard","vortex","fireball"}) do
   fx["ion"..name]="caldera/"..name..".png"
 end
 fx.heatcloud="explo.tga"

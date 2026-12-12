@@ -4,6 +4,7 @@ end
 if gadgetHandler:IsSyncedCode() or tostring(Spring.GetModOptions().autotest)=="1" then return false end
 
 local lights=VFS.Include("LuaRules/illumination.lua")
+local impacts=VFS.Include("LuaRules/impacts.lua")
 local contours=VFS.Include("LuaRules/contours.lua")
 local shader,invView,livery,finishParams
 local paint={[0]={.095,.44,.69},[1]={.86,.238,.087},[2]={.93,.71,.24}}
@@ -19,6 +20,7 @@ function gadget:Initialize()
   livery=gl.GetUniformLocation(shader,"livery")
   finishParams=gl.GetUniformLocation(shader,"finishParams")
   lights.start()
+  impacts.start(shader)
   contours.start()
   Spring.Echo("CALDERA materials online")
 end
@@ -65,6 +67,7 @@ end
 
 function gadget:UnitDestroyed(id)
   previous[id]=nil
+  impacts.remove(id)
 end
 
 -- Override only the opaque pass. Recoil still draws articulated shadow casters.
@@ -72,6 +75,7 @@ function gadget:DrawWorldPreUnit()
   if not shader then return end
   local units=Spring.GetVisibleUnits(-1,120,false)
   if not units then return end
+  impacts.update()
   lights.collect(units,Spring.GetCameraPosition())
   local ground=lights.terrain()
   gl.DepthTest(true)
@@ -91,6 +95,7 @@ function gadget:DrawWorldPreUnit()
     Spring.SetUnitEngineDrawMask(id,254)
     local x,y,z=Spring.GetUnitViewPosition(id,true)
     local radius=Spring.GetUnitRadius(id)
+    impacts.bind(id,x,y,z)
     local tint=lights.bind(id,x,y,z,radius)
     gl.Uniform(livery,unpack(tint or paint[Spring.GetUnitTeam(id)] or paint[2]))
     local dist=math.sqrt((x-cx)^2+(y-cy)^2+(z-cz)^2)
@@ -116,10 +121,15 @@ function gadget:DrawWorldPreUnit()
   contours.draw(ground)
 end
 
+function gadget:DrawWorld()
+  if shader then impacts.draw() end
+end
+
 function gadget:Shutdown()
   if shader then
     for _,id in ipairs(Spring.GetAllUnits()) do Spring.SetUnitEngineDrawMask(id,255) end
     lights.release()
+    impacts.release()
     contours.release()
     gl.DeleteShader(shader)
   end

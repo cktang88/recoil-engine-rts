@@ -142,18 +142,21 @@ local function deploy(level,formation)
         -- Add two screen lines plus rear echelons on both sides.
         for side=0,1 do
             local t=teams[side]
-            local function row(name,x,z,n,gap)
-                for i=0,n-1 do recruit(t,name,side==0 and x or Game.mapSizeX-x,z+i*(gap or 0)) end
+            local home,sign=cfg.bases[side],1-2*side
+            local function row(name,dx,dz,n,gap)
+                for i=0,n-1 do
+                    recruit(t,name,home[1]+sign*dx,home[2]+dz+i*(gap or 0))
+                end
             end
-            row("mite",1140,1850,8,44)
-            row("wisp",1060,1860,4,96)
-            row("strider",810,1900,2,270)
-            row("kiln",885,1720,1)
-            row("needle",825,2360,1)
-            row("mender",770,1620,1)
-            row("bastion",905,2320,1)
-            row("arc",940,1840,1)
-            row("tempest",690,1850,1)
+            row("mite",500,-198,8,44)
+            row("wisp",420,-188,4,96)
+            row("strider",170,-148,2,270)
+            row("kiln",245,-328,1)
+            row("needle",185,312,1)
+            row("mender",130,-428,1)
+            row("bastion",265,272,1)
+            row("arc",300,-208,1)
+            row("tempest",50,-198,1)
         end
     elseif formation=="patrol" then
         for side=0,1 do
@@ -166,9 +169,9 @@ local function deploy(level,formation)
                     Spring.DestroyUnit(u.id,false,true)
                 end
             end
-            local sign=1-2*side
-            recruit(t,"strider",cfg.bases[side][1]+sign*250,2108)
-            recruit(t,"wisp",cfg.bases[side][1]+sign*350,2260)
+            local home,sign=cfg.bases[side],1-2*side
+            recruit(t,"strider",home[1]+sign*250,home[2]+60)
+            recruit(t,"wisp",home[1]+sign*350,home[2]+212)
         end
     end
     difficulty = level
@@ -429,6 +432,9 @@ end
 
 -- Allocate nearest viable sectors with a penalty for saturating one front.
 -- Keep units already fighting on their assigned flank until it changes hands.
+-- Measure strategic distances in 8x8-map equivalents. This keeps the
+-- priority and saturation bonuses proportional to travel between relays.
+local strategicScale=4096/Game.mapSizeX
 local function sector(t,u,x,z,load)
     local best, index = math.huge, 0
     for i,n in ipairs(nodes) do
@@ -437,7 +443,7 @@ local function sector(t,u,x,z,load)
             local threat = n.pressure[1-t.team]
             local garrison = u.mode==doctrine.defend and 3 or 1
             local excess = math.max(0,load[i]+1-threat-garrison)
-            local weight = distance(x,z,cfg.nodes[i]) + load[i]*125
+            local weight = distance(x,z,cfg.nodes[i])*strategicScale + load[i]*125
             if owned then
                 weight = weight + excess*1750 - math.min(threat,3)*240
             else

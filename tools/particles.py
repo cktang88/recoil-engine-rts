@@ -60,6 +60,24 @@ def sprites():
     save('pressure', rgba(band, band))
 
 
+def discharge():
+    """Side view of a short expanding gas jet, lit from inside."""
+    n = 256
+    y,u = np.mgrid[-1:1:n*1j,0:1:n*1j]
+    noise = field(9,n)*.54 + field(24,n)*.29 + field(57,n)*.17
+    width = .027 + .24*np.sin(np.pi*u)**1.5 + .022*u
+    ray = np.abs(y + noise*.035*u)/width
+    core = np.exp(-ray*ray*6)*saturate(1.45-u*1.5)
+    gas = np.exp(-ray**2*.63)*saturate(.92+.53*noise-u*.8)
+    # Separate tongues of flame break up the tapered muzzle silhouette.
+    for slope in (-1.92,-.92,.71,1.44):
+        v = abs(y - slope*u + .022*noise)
+        gas += .8*np.exp(-v*18)*saturate(1.1-1.87*u+noise*.26)
+    edge = saturate((1-u)*8)*saturate((1-abs(y))*15)
+    plume = saturate(core+gas)*edge
+    save('discharge', rgba(plume,plume))
+
+
 def clouds():
     """Project lit volumes with overlapping puffs and time-varying vortex flow."""
     n = 128
@@ -110,3 +128,4 @@ def clouds():
 if __name__=="__main__":
     sprites()
     clouds()
+    discharge()

@@ -2,7 +2,7 @@
 # Called by play.sh --check from the isolated engine directory.
 set -euo pipefail
 log="$PWD/render-check.log"
-echo "Running a graphical skirmish for 40 simulation seconds. Log in $log"
+echo "Running a graphical skirmish for 60 simulation seconds. Log in $log"
 ./spring --isolation --only-local --config "$PWD/render-check.cfg" "$PWD/render-check.txt" >"$log" 2>&1 &
 game=$!
 trap 'kill -TERM "$game" 2>/dev/null || true' EXIT
@@ -27,8 +27,9 @@ if [[ $(uname -s) == Darwin ]]; then
     require_log 'kosmickrisp_mesa_icd'
     require_log 'presenting through SDL renderer "metal"'
 fi
+require_log 'ProjectileDrawer particles-softening disabled'
 for effect in 'materials online' 'optics online' 'bloom online' 'terrain lights online' \
-              'contours online' 'dynamic light, launch' 'dynamic light, impact' 'graphics check complete'; do
+              'contours online' 'dynamic light, launch' 'dynamic light, impact' 'armor contact' 'graphics check complete'; do
     require_log "CALDERA $effect"
 done
 echo "Graphical skirmish passed."

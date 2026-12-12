@@ -13,7 +13,7 @@ Run the following commands separately with other copies closed.
 | Command | What it does |
 | --- | --- |
 | `bash play.command --install` | Install the runtime without starting a game |
-| `bash play.command --check` | Run the graphical client, deploy an Armada on Needle Pass, focus the central relay, quit after 40 simulation seconds and check the log |
+| `bash play.command --check` | Run the graphical client, deploy an Armada on Needle Pass, follow combat, quit after 60 simulation seconds and check the log |
 | `bash play.command --test armada caldera` | Run a headless AI match on Caldera Basin, independent of graphics |
 | `bash play.command` | Open the deployment menu |
 

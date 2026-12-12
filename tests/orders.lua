@@ -3,11 +3,33 @@
 local world=dofile("tests/world.lua")
 local cfg,rules,units=world.cfg,world.rules,world.units
 local send,tick=world.send,world.tick
+-- The deployment gallery, mirrored armies and baked map starts must agree.
+for _,map in ipairs({"Caldera","NeedlePass"}) do
+    local info=dofile("maps/"..map..".sdd/mapinfo.lua")
+    for side=0,1 do
+        local start=info.teams[side].startPos
+        assert(start.x==cfg.bases[side][1] and start.z==cfg.bases[side][2],map.." start")
+    end
+end
+assert(cfg.nodes[3][1]==Game.mapSizeX/2 and cfg.nodes[3][2]==Game.mapSizeZ/2)
 local function deploy(formation,size)
     if rules.started==1 then send("restart") end
     send("start 2 "..formation)
     send("production 0 auto")
     assert(rules.count0==size and rules.count1==size,formation)
+    local occupied={}
+    for _,u in pairs(units) do
+        if cfg.roster[u.name] then
+            local x=u.team==0 and u.x or Game.mapSizeX-u.x
+            local key=x..","..u.z
+            assert(math.abs(x-cfg.bases[0][1])<=500 and math.abs(u.z-cfg.bases[0][2])<=450,
+                   u.name.." outside deployment area")
+            occupied[key]=occupied[key] or {}
+            assert(not occupied[key][u.team],"duplicate starting pad")
+            occupied[key][u.team]=u.name
+        end
+    end
+    for _,pair in pairs(occupied) do assert(pair[0]==pair[1],"asymmetric deployment") end
 end
 local function unit(name,team)
     for _,u in pairs(units) do
@@ -32,7 +54,9 @@ for i,u in ipairs({left,mid,right}) do
     assert(u.cmd==CMD.MOVE and u.params[1]==900+i*300 and u.params[3]==1400,u.name)
 end
 assert(enemy.order==1 and unit("wisp").order==1 and rules.doctrine==-1)
-send("move -5 5000 "..right.id)
+send("move 5500 5200 "..right.id)
+assert(right.params[1]==5500 and right.params[3]==5200,"move clipped inside enlarged map")
+send("move -5 "..(Game.mapSizeZ+1).." "..right.id)
 assert(right.params[1]==32 and right.params[3]==Game.mapSizeZ-32)
 send("attack "..left.id.." "..right.id)
 assert(right.cmd==CMD.MOVE,"friendly target accepted")
@@ -55,7 +79,9 @@ park(left,{1700,2000})
 send("move 2300 1800 "..left.id)
 left.hp=left.max*.27
 tick(.5)
-assert(left.repairing==1 and left.cmd==CMD.MOVE and left.params[1]<900)
+assert(left.repairing==1 and left.cmd==CMD.MOVE)
+local home=cfg.bases[0]
+assert((left.params[1]-home[1])^2+(left.params[3]-home[2])^2<201^2,"retreat outside repair area")
 park(left,cfg.bases[0])
 tick(8)
 assert(left.repairing==0 and left.params[1]==2300 and left.params[3]==1800)

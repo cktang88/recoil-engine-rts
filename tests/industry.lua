@@ -27,16 +27,19 @@ send("production 3 auto")
 send("production 3 cancel 1")
 send("production 0 train mite")
 send("production 3 train mite")
-send("production 3 rally 2020 2030")
+-- Orders in the extended southeast region remain valid.
+send("production 3 rally 5120 4980")
+send("production 3 rally 7000 7000")
+assert(rules.line3_rx==5120 and rules.line3_rz==4980)
 tick(1)
 assert(rules.progress==.5 and rules.line3_progress==.375 and rules.queued0==2)
 tick(2)
 assert(rules.count0==14 and rules.queued0==0)
 local rallied=false
 for _,u in pairs(units) do
-    if u.team==0 and u.name=="mite" and u.cmd==CMD.MOVE and u.params[1]==2020 then rallied=true end
+    if u.team==0 and u.name=="mite" and u.cmd==CMD.MOVE and u.params[1]==5120 and u.params[3]==4980 then rallied=true end
 end
-assert(rallied and rules.rx==0 and rules.line3_rz==2030)
+assert(rallied and rules.rx==0 and rules.line3_rz==4980)
 send("build 2")
 tick(9)
 assert(rules.power0==9 and rules.rate0==100 and rules.income0==13)

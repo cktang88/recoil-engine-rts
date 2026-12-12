@@ -60,9 +60,24 @@ class Geometry(unittest.TestCase):
                     self.assertIn(name, pieces)
                 self.assertTrue((MODELS.parent / 'ui' / f'{model}.png').is_file())
 
-    def test_muzzle_alignment(self):
+    def assert_rim(self, vertices, port, radius, name):
         # A named piece can be attached correctly yet sit between two barrels.
         # Find the foremost ring of the local mesh and measure its center.
+        delta = vertices - port
+        near = delta[np.linalg.norm(delta[:, :2], axis=1) < radius]
+        self.assertGreater(len(near), 0, name)
+        tip = near[:, 2].max()
+        self.assertTrue(-.3 < tip <= 0, (name, tip))
+        rim = near[near[:, 2] > tip - .002, :2]
+        self.assertGreaterEqual(len(rim), 4)
+        center = (rim.max(axis=0) + rim.min(axis=0)) / 2
+        self.assertLess(np.linalg.norm(center), .02, name)
+
+    def test_muzzle_alignment(self):
+        # Maximum travel and mount order in muzzle numbering order.
+        slides = {'titan': (5.5, ('port', 'starboard')),
+                  'bastion': (3.4, ('starboard', 'port')),
+                  'lance': (5, ('pitch',)), 'citadel': (1.5, ('pitch',))}
         counts = dict(wisp=2, strider=2, bastion=2, kiln=2, tempest=12, titan=2)
         for model in MOBILE + ('citadel',):
             if model in ('mender', 'aegis'):
@@ -78,26 +93,32 @@ class Geometry(unittest.TestCase):
                 radius = {'wisp': .79, 'tempest': 2.96}.get(model, 4)
                 swivels = model in ('strider', 'kiln', 'bastion', 'titan')
                 if swivels:
-                    self.assertEqual({parts[n][0] for n in names}, {'port', 'starboard'})
                     self.assertEqual(parts['port'][1][0], -parts['starboard'][1][0])
                     self.assertLess(parts['port'][1][0], 0)
-                for name in names:
+                    for mount in ('port', 'starboard'):
+                        self.assertEqual(parts[mount][0], 'pitch')
+                if model not in slides:
+                    expected = {'port', 'starboard'} if swivels else {'pitch'}
+                    self.assertEqual({parts[n][0] for n in names}, expected)
+                for i, name in enumerate(names):
                     parent, port, _, triangles = parts[name]
-                    if swivels:
-                        self.assertEqual(parts[parent][0], 'pitch')
-                        self.assertTrue(np.allclose(port[:2], 0))
-                    else:
-                        self.assertEqual(parent, 'pitch')
                     self.assertEqual(triangles, 0)
-                    delta = parts[parent][2] - port
-                    near = delta[np.linalg.norm(delta[:, :2], axis=1) < radius]
-                    self.assertGreater(len(near), 0, name)
-                    tip = near[:, 2].max()
-                    self.assertTrue(-.3 < tip <= 0, (name, tip))
-                    rim = near[near[:, 2] > tip - .002, :2]
-                    self.assertGreaterEqual(len(rim), 4)
-                    center = (rim.max(axis=0) + rim.min(axis=0)) / 2
-                    self.assertLess(np.linalg.norm(center), .02, name)
+                    if swivels or model in slides:
+                        self.assertTrue(np.allclose(port[:2], 0))
+                    if model not in slides:
+                        self.assert_rim(parts[parent][2], port, radius, name)
+                        continue
+                    stroke, mounts = slides[model]
+                    self.assertEqual(parent, 'slide' if i == 0 else 'slide2')
+                    self.assertEqual(parts[parent][:2], (mounts[i], (0, 0, 0)))
+                    for prefix in ('', 'mid_', 'far_'):
+                        moving = parts[prefix + parent][2]
+                        fixed = parts[prefix + mounts[i]][2]
+                        self.assert_rim(moving, port, radius, prefix + parent)
+                        # Connected at rest and still visible at full travel.
+                        front = fixed[:, 2].max()
+                        self.assertLess(moving[:, 2].min(), front)
+                        self.assertGreater(moving[:, 2].max() - stroke, front)
 
     def test_industry_rigs(self):
         for name, joints in {'generator': ('rotor',), 'extractor': ('rotor',),

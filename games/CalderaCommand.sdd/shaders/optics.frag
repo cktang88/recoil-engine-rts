@@ -8,6 +8,7 @@ uniform float seconds;
 uniform mat4 invProj;
 uniform mat4 invView;
 uniform vec3 cameraPos;
+uniform vec2 mapSize;
 uniform vec2 pixel;
 uniform float clipScale;
 uniform float showcase;
@@ -106,7 +107,7 @@ vec3 edgeFilter(vec3 center) {
 vec3 chart(vec3 eye) {
     vec3 ray = mat3(invView)*eye;
     vec2 world = cameraPos.xz + ray.xz*cameraPos.y/max(.001,-ray.y);
-    vec2 edge = max(abs(world-2048.)-2048.,0.);
+    vec2 edge = world-clamp(world,vec2(0.),mapSize);
     float halo = exp(-length(edge)/620.);
     float unit = max(1.,cameraPos.y*pixel.y*2.*invProj[1][1]);
     vec2 grid = abs(fract(world/256.+.5)-.5)*256./unit;

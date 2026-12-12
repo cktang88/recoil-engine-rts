@@ -89,6 +89,16 @@ for name,d in pairs(defs) do
     assert(d.canAttack==canFire and (d.weapons~=nil)==canFire,name.." attack role")
     if canFire then
         armed=armed+1
+        local hit=effects["hit_"..name]
+        local muzzle=effects["muzzle_"..name]
+        -- Recoil matches any enabled environment flag. Mixing collision
+        -- flags with air or ground makes misses behave like direct hits.
+        for _,part in ipairs({"scuff","chips"}) do
+            local c=hit[part]
+            assert(c.unit==(part=="chips") and c.nounit==(part=="scuff"),name)
+            assert(not (c.air or c.ground or c.water),name)
+        end
+        assert(muzzle.jet.properties.dir=="dir" and muzzle.core.properties.dir=="dir",name)
         assert(#d.weapons==1 and d.sfxTypes.explosionGenerators[1]=="custom:muzzle_"..name,name)
         for _,tag in ipairs(d.sfxTypes.explosionGenerators) do effect(tag) end
         local mount=d.weapons[1]

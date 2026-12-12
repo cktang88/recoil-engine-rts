@@ -11,6 +11,17 @@ local ports={strider=2,bastion=2,kiln=2,titan=2,wisp=2,tempest=12}
 local legs={mite=4,bastion=6,kiln=4,titan=2,strider=2}
 local ankle={mite=.57,bastion=2.2,kiln=1.65,titan=8,strider=3.1}
 local units,failed={},false
+local stroke={titan=5.5,bastion=3.4,lance=5,citadel=1.5}
+
+-- Slide pivots coincide with the parent at rest. Relative displacement
+-- stays measurable even while the whole mount slews to another target.
+local function travel(u,index)
+    local tube=u.parts[index==1 and "slide" or "slide2"]
+    local parent=u.parts[S.GetUnitPieceInfo(u.id,tube).parent]
+    local x,y,z=S.GetUnitPiecePosition(u.id,tube)
+    local a,b,c=S.GetUnitPiecePosition(u.id,parent)
+    return math.sqrt((x-a)^2+(y-b)^2+(z-c)^2)
+end
 
 local function check(u,ok,reason)
     if ok then return end
@@ -23,7 +34,7 @@ function gadget:Initialize()
 end
 function gadget:GameStart()
     for _,id in ipairs(S.GetAllFeatures()) do S.DestroyFeature(id) end
-    S.LevelHeightMap(0,0,4096,4096,40)
+    S.LevelHeightMap(0,0,Game.mapSizeX,Game.mapSizeZ,40)
     S.SetGlobalLos(0,true)
     for i,name in ipairs(names) do
         local x,z=500+(i-1)%4*1000,500+math.floor((i-1)/4)*1000
@@ -68,6 +79,10 @@ function gadget:ProjectileCreated(pid,owner)
     if u.parts.port then check(u,angle<2,"paired mount convergence "..angle) end
     u.maxError=math.max(u.maxError,err)
     u.maxAngle=math.max(u.maxAngle,angle)
+    if stroke[u.name] and u.shots<(ports[u.name] or 1) then
+        u.sampleAt,u.slide=frame+(u.name=="citadel" and 1 or 2),index
+        if index==1 and u.name~="citadel" then u.first=frame end
+    end
     u.shots=u.shots+1
 end
 
@@ -106,6 +121,28 @@ local function sample(u,id,f)
 end
 
 function gadget:GameFrame(f)
+    for _,u in pairs(units) do
+        local amount=stroke[u.name]
+        if f==u.sampleAt then
+            local d=travel(u,u.slide)
+            check(u,d>=amount*.95 and d<=amount+.05,"slide travel "..d)
+            if u.slide==1 and ports[u.name] then
+                check(u,travel(u,2)<.01,"other barrel moved")
+            end
+            u.tested=(u.tested or 0)+1
+            S.Echo("RIG recoil",u.name,u.slide,d)
+        elseif u.first and f==u.first+7 then
+            local d=travel(u,1)
+            check(u,d>.05 and d<amount*.75,"expected partial return at frame 7, got "..d)
+        elseif u.first and f==u.first+16 then
+            check(u,travel(u,1)<.01,"slow return after first shot")
+        elseif f==700 and amount then
+            check(u,u.tested==(ports[u.name] or 1),"missing recoil")
+            for i=1,ports[u.name] or 1 do
+                check(u,travel(u,i)<.01,"slide failed to return")
+            end
+        end
+    end
     if f==20 or f==240 then
         for id,u in pairs(units) do
             local d=math.min(350,UnitDefs[S.GetUnitDefID(id)].maxWeaponRange*.7)

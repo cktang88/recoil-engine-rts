@@ -9,6 +9,7 @@ local n = ({strider=2,bastion=6,mite=4,kiln=4,titan=2})[kind] or 0
 for i=1,n do legs[i]={piece("thigh"..i),piece("shin"..i),piece("foot"..i)} end
 
 local ports={muzzle}
+local slides={}
 local port=1
 local left,right,span
 local walking = false
@@ -181,6 +182,8 @@ function script.Create()
     Spring.SetUnitWeaponState(unitID,1,"reaimTime",3)
   end
   left,right=parts.port,parts.starboard
+  slides[1],slides[2]=parts.slide,parts.slide2
+  if kind=="strider" or kind=="kiln" then slides[1],slides[2]=right,left end
   if left then span=math.abs(Spring.GetUnitPieceInfo(unitID,left).offset[1]) end
   if kind=="tempest" then Turn(pitch,x_axis,-.2) end
   if stationary then
@@ -245,29 +248,29 @@ function script.AimWeapon1(heading,angle)
   StartThread(centerMount)
   return true
 end
-local function kick()
-  Signal(2)
-  SetSignalMask(2)
-  local amount=({mite=.7,kiln=1.1,titan=5.4,lance=5,tempest=1.5,arc=.9,strider=1.8})[kind] or 2.4
-  Move(pitch,z_axis,-amount,120)
-  if amount>3 then
-    -- Compress the mount, then let the return travel settle over several frames.
-    Turn(turret,x_axis,-.055,1.08)
-    Move(turret,z_axis,-1.75,33)
-  end
-  Sleep(70)
-  Move(pitch,z_axis,0,amount>3 and 14 or 19)
-  if amount>3 then
-    Turn(turret,x_axis,0,.17)
-    Move(turret,z_axis,0,6)
-  end
+-- Slide the firing tube along its local axis. The marker travels with
+-- the lip. Each slide can finish returning while its partner fires.
+local stroke=({titan=5.5,lance=5,bastion=3.4,citadel=1.5,
+  strider=1.6,kiln=.9,mite=.7,arc=.9,tempest=.45,wisp=.55,needle=.8})[kind]
+local function kick(index)
+  local channel=index==2 and slides[2] and 4 or 2
+  Signal(channel)
+  SetSignalMask(channel)
+  local tube=slides[index] or pitch
+  local heavy=stroke>3
+  Move(tube,z_axis,-stroke,stroke*(heavy and 15 or 30))
+  WaitForMove(tube,z_axis)
+  -- Rapid initial recovery, then cushion the last part of the stroke.
+  Move(tube,z_axis,-stroke*.2,stroke*(heavy and 4 or 12))
+  WaitForMove(tube,z_axis)
+  Move(tube,z_axis,0,stroke*(heavy and 1.35 or 6))
 end
 -- Recoil calls Shot for each round, just before querying the muzzle.
 function script.Shot1()
   port=port%#ports+1
   EmitSfx(script.QueryWeapon1(),1024)
   if kind=="titan" or kind=="lance" or kind=="bastion" then EmitSfx(body,1025) end
-  if pitch then StartThread(kick) end
+  if pitch and stroke then StartThread(kick,port) end
 end
 function script.Killed()
   if kind=="citadel" then EmitSfx(muzzle,1025) end

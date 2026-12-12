@@ -146,14 +146,37 @@ fx.meltdown={
   core=delayed("rupture",1,13,"0, -24, 0"),
 }
 
+-- The gas follows the emitting piece. A narrow, very short core collapses
+-- before the rolling ejecta from the same port have cleared the barrel.
 local function muzzle(rgb,radius,ttl)
-  return {
-    glint=flash(rgb,radius,ttl+2),
+  local heavy=radius>=25
+  local fx={
+    glint=flash(rgb,1.05*radius,ttl),
     jet=emitter("CBitmapMuzzleFlame",{
-      dir="dir", sidetexture="ionjet", fronttexture="ionnova", frontoffset=.12,
-      size=radius*.45, length=radius*.88, sizegrowth=-.76, ttl=ttl, colormap=ion(rgb),
+      dir="dir", sidetexture="iondischarge", fronttexture="ionaura", frontoffset=.19,
+      size=radius*.77, length=radius*1.64, sizegrowth=-.72, ttl=ttl,
+      colormap=table.concat({white,stop(rgb,1,.12),stop(rgb,.57,.22),clear},"  "),
+      rotparams="0, 0, r360",
+    }),
+    core=emitter("CBitmapMuzzleFlame",{
+      dir="dir", sidetexture="ionjet", fronttexture="ionnova", frontoffset=.06,
+      size=radius*.35, length=radius*1.16, sizegrowth=-.8, ttl=2,
+      colormap=white.."  "..white.."  "..clear,
+    }),
+    spatter=particles("streak",ion(rgb),heavy and 6 or 3,radius*.26,4,{
+      directional=1,emitvector="dir",emitrot=3,emitrotspread=27,
+      particlespeed=radius*.14,particlespeedspread=radius*.19,airdrag=.88,
+      particlesizespread=radius*.13,particlelifespread=4,gravity="0, -.11, 0",
     }),
   }
+  if radius>=12 then
+    fx.exhaust=particles("vortex",smoke,heavy and 3 or 1,radius*.23,heavy and 19 or 11,{
+      emitvector="dir",emitrotspread=24,particlespeed=radius*.16,
+      particlespeedspread=radius*.15,particlelifespread=6,
+      sizegrowth=radius*.028,airdrag=.82,gravity="0, .086, 0",
+    })
+  end
+  return fx
 end
 -- Heavy mounts disturb a low annulus of ground dust as the suspension loads.
 fx.backblast={
@@ -197,4 +220,39 @@ fx.muzzle_titan=muzzle(colors.titan,38,4)
 fx.muzzle_titan.gas=cloud(5,8,25,1.91)
 fx.hit_titan=blast(colors.titan,62)
 fx.trail_titan={ribbon=particles("aura",ion(colors.titan),1,9,4,{sizemod=.74})}
+-- Recoil matches environment flags by OR. Keep only one collision flag
+-- here so a ground strike throws dirt and a direct hit strips hot metal.
+local function onCollision(component,unit)
+  component.air,component.ground,component.water=nil,nil,nil
+  component.unit,component.nounit=unit,not unit
+  return component
+end
+for name,rgb in pairs(colors) do
+  local hit=fx["hit_"..name]
+  if hit then
+    local heavy=hit.shards~=nil
+    local size=heavy and 1.6 or .9
+    hit.chips=onCollision(particles("shard",fragments,heavy and 6 or 3,1.6*size,11,{
+      particlesizespread=1.3*size,particlelifespread=7,gravity="0, -.24, 0",
+      particlespeed=2.6,particlespeedspread=2.9,emitrot=28,emitrotspread=52,
+      rotparams="550 r360, -140, r360",airdrag=.96,
+    }),true)
+    hit.scuff=onCollision(particles("vortex",dust,heavy and 6 or 3,6*size,14,{
+      pos="0, 2, 0",particlespeed=1.1,particlespeedspread=2.4,
+      particlelifespread=9,emitrot=16,emitrotspread=50,
+      sizegrowth=.56,airdrag=.91,gravity="0, -.085, 0",
+    }),false)
+    if hit.dust then onCollision(hit.dust,false) end
+    if hit.front then onCollision(hit.front,false) end
+    if heavy then
+      -- Preserve a silhouette through direct hits. Large smoke columns
+      -- and the prolonged fireball are reserved for fatal ruptures.
+      hit.plasma.properties.numparticles=2
+      hit.smoke.properties.numparticles=2
+      hit.smoke.properties.particlelife=22
+      hit.jets.properties.numparticles=7
+      hit.shards=onCollision(hit.shards,false)
+    end
+  end
+end
 return fx

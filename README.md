@@ -2,9 +2,13 @@
 
 Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-time, single-player skirmish built for the [Recoil Engine](https://github.com/beyond-all-reason/RecoilEngine). Give the fleet a standing order, direct reinforcements to a contested relay, or draw a formation for a single squad. Both sides can see the whole map.
 
-[Gameplay videos](#gameplay-videos) · [Launch the game](#launch) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls)
+[Download Alpha 2](https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/downloads/v1.0.0-alpha.2/CalderaCommand.zip) · [Gameplay videos](#gameplay-videos) · [Launch the game](#launch) · [Your first match](#your-first-match) · [Industry and production](#industry-and-production) · [Terrain](#terrain) · [Field controls](#field-controls)
 
-![Vanguard and Sovereign forces fighting over the central relay in Caldera Basin](docs/screenshots/relay-battle.jpg)
+[![Titan firing its second round as the first strikes Bastion on Needle Pass](docs/screenshots/contact.jpg)][contact]
+
+[**Watch the close-ups · 14 s · MP4**][contact] — Staged duels recorded in Recoil and slowed down to show the barrel slides, muzzle plumes and armor hits. The clip uses a separate mix of the game's sound effects.
+
+[contact]: https://github.com/cktang88/recoil-engine-rts/raw/refs/heads/main/docs/videos/contact.mp4
 
 ## Gameplay videos
 
@@ -30,13 +34,15 @@ Command a combined-arms force on **Needle Pass** or **Caldera Basin** in a real-
 
 Extract the entire ZIP into a writable directory, or use the repository directly. Use a desktop with an OpenGL graphics driver. The Linux and Windows launchers download the pinned [Recoil 2026.09.03 release](https://github.com/beyond-all-reason/RecoilEngine/releases/tag/2026.09.03) from GitHub on first launch, verify its SHA-256, and install it under `.runtime`. After that you can play offline. No BAR installation, lobby or account is required.
 
-- **Apple Silicon, macOS 26+ (experimental)** — double-click `play.command` or run `bash play.command` from the extracted folder. This downloads a checksum-pinned [community engine build](https://github.com/tomjn/RecoilEngine/releases/tag/macos-2026.09.03-test1) that runs OpenGL through Mesa and Metal. It lacks Developer ID signing and notarization. Mac hardware testing is pending. Run `bash play.command --check` for a 40-second graphical test. See the [Mac setup guide](docs/macos.md) or [compare the four Mac port options](docs/macos.md#four-mac-port-options).
+- **Apple Silicon, macOS 26+ (experimental)** — double-click `play.command` or run `bash play.command` from the extracted folder. This downloads a checksum-pinned [community engine build](https://github.com/tomjn/RecoilEngine/releases/tag/macos-2026.09.03-test1) that runs OpenGL through Mesa and Metal. It lacks Developer ID signing and notarization. Mac hardware testing is pending. Run `bash play.command --check` for a 60-second graphical test. See the [Mac setup guide](docs/macos.md) or [compare the four Mac port options](docs/macos.md#four-mac-port-options).
 - **Linux x86-64** needs Bash, curl, sha256sum and 7-Zip (`7z`, `7zz` or `7za`). On Debian or Ubuntu, install `curl` and `7zip` or `p7zip-full`. Run `./play.sh` in this folder. If an extractor dropped the executable bit, use `bash play.sh`. Use `./play.sh --install` to prepare the engine without opening a window.
 - **Windows x64** needs curl.exe, Windows PowerShell and [7-Zip](https://www.7-zip.org/). Double-click `play.cmd`. The Windows engine archive has been verified. The launcher was developed on Linux and still needs a test on Windows.
 
 The default window is 1280 × 800. To change it, close the game and adjust `XResolutionWindowed`, `YResolutionWindowed` or `Fullscreen` in `.runtime/engine/caldera.cfg` on Linux, `.runtime/windows/caldera.cfg` on Windows or `.runtime/macos-2026.09.03-test1/caldera.cfg` on Mac. The first run seeds this file from `settings.cfg`. Launching uses Recoil's isolation and local-only options. The engine log is `infolog.txt` in that same runtime directory.
 
 ## Your first match
+
+Both maps are **12 × 12** in Spring map units, or 6,144 × 6,144 world units. Each side is 50% longer than in Alpha 1, giving you 2.25 times the area. Units move at the same speeds and keep their original ranges. The longer approach gives you more time to react, and a forward factory can shorten the trip to a contested relay.
 
 Use **Change Map** to switch between the rocky corridors of Needle Pass and the forested Caldera Basin. The game reloads at the deployment screen. Click a portrait and drag the scene to inspect any of the twelve units. The number row from **1** through **0**, then **−** and **=**, also selects them. Use the wheel to zoom. Press **V** to hide the menu and center the camera on the machine.
 
@@ -89,10 +95,10 @@ The tools change Recoil's heightmap in eight steps. Existing foundations stay pr
 | Arc | EMP gunship. Disables lighter units in groups without dealing hull damage. Cannot capture. | 460 | 156 | 125 | 8 s | 21,788 / 6,532 / 1,736 |
 | Mender | Field repair drone. Restores up to 65 HP per second to one nearby ally. | 405 | 103 | 80 | 5 s | 20,900 / 6,240 / 1,656 |
 | Aegis | Wheeled defense radar. Reduces incoming damage to other nearby units by 35%. | 1,560 | 65 | 210 | 12 s | 33,872 / 10,724 / 2,912 |
-| Bastion | Armored six-legged assault walker. Anchors an advance. | 2,450 | 54 | 190 | 11 s | 46,880 / 14,620 / 3,990 |
-| Lance | Siege crawler. Indirect area fire from behind the line. | 530 | 62 | 145 | 9 s | 33,016 / 9,932 / 2,628 |
+| Bastion | Armored six-legged assault walker. Anchors an advance. | 2,450 | 54 | 190 | 11 s | 46,880 / 14,636 / 3,998 |
+| Lance | Siege crawler. Indirect area fire from behind the line. | 530 | 62 | 145 | 9 s | 33,016 / 9,940 / 2,636 |
 | Tempest | Barrage tank. Six guided rockets per salvo, with the longest reach in the fleet. | 1,420 | 54 | 260 | 15 s | 35,384 / 10,468 / 2,822 |
-| Titan | Superheavy walking platform. Slow twin volleys and a crewed bridge. | 6,800 | 42 | 560 | 27 s | 52,768 / 15,868 / 4,210 |
+| Titan | Superheavy walking platform. Slow twin volleys and a crewed bridge. | 6,800 | 42 | 560 | 27 s | 52,768 / 15,884 / 4,228 |
 
 Right-click a production card to select every deployed unit of that type. For example, select the Mites and right-drag across a flank to screen the slower platforms. Select the Tempests and tell them to hold the high ground. With no selection, right-click a relay badge to send autonomous reinforcements.
 
@@ -141,6 +147,10 @@ The scene pass extracts bright sources at half resolution before generating a mi
 
 All ten armed mobile units and the Citadel have rotating mounts with independent elevation. The Titan, Strider, Kiln and Bastion also angle their paired guns inward according to target distance, within the limits of the joints. Each round and its flash use the same muzzle. Tempest cycles through twelve launcher ports. Recoil skips rounds when a burst swings outside its firing arc.
 
+Titan and Bastion recoil one barrel at a time. Lance and the Citadel also have separate sliding barrels. Each tube snaps back on its own axis, then slows as it reaches its resting position. Strider and Kiln absorb the movement through the firing arm. The muzzle flash, smoke and tracer follow the active port.
+
+A hit throws cooling sparks from the struck side and briefly heats the plating. A mobile unit shudders away from the contact while its feet stay anchored. EMP hits use a blue flash. These reactions follow damage events and leave aiming, pathfinding and collision unchanged. A ground strike kicks up dust and only shakes nearby units that take splash damage.
+
 Mite and Kiln walk in diagonal pairs. Bastion alternates tripods. Strider and Titan use two-link inverse kinematics with opposite knee bends. Their stance follows travel distance and their bodies settle as a foot lands. Walkers kick up dust as individual feet touch down. Tracked units and wheeled carriers leave paired ground marks. Wisp's exhaust follows the animated fans. Badly damaged units vent smoke and throw sparks. Hits, launches, projectile wakes and multi-stage ruptures use original sprites, including 16-frame smoke and fire animations. Rocket smoke drifts with the wind. Destruction displaces the background for a moment. Debris bounces, cools and leaves a charred patch. The renderer retains up to 40 wreck sites for 25 seconds each, and up to 64 projectile trails.
 
 For a close-up, select a unit and press **F**, then **V**. Orbit with the middle mouse button and press **T** to see an individual volley. Both armies continue to fight.
@@ -162,7 +172,7 @@ python3 tools/drive.py
 ```
 
 - `./tests/check.sh` runs the offline suite with Lua 5.1, Python and NumPy. It checks both maps for relief, level pads and connected low-slope routes. It also covers order handling, capture, victory, terrain edits, unit definitions, effects, economy, locomotion and meshes.
-- `./tests/rigs.sh` runs an instrumented, temporary copy of the game in headless Recoil on Linux. It measures muzzle, flash and projectile alignment across side and rear targets, tests foot contact through 80 frames of straight travel on level ground, and checks a terrain edit and reset. Walking tests do not establish adaptive foot placement on slopes.
+- `./tests/rigs.sh` runs an instrumented, temporary copy of the game in headless Recoil on Linux. It checks independent barrel travel and recovery, measures muzzle, flash and projectile alignment across side and rear targets, tests foot contact through 80 frames of straight travel on level ground, and checks a terrain edit and reset. Walking tests do not establish adaptive foot placement on slopes.
 - `python3 tests/geometry.py` uses NumPy to inspect all 17 articulated models. It checks per-piece bounds, paint boundaries, normals, indices, parent joints, muzzle markers against visible barrel rims and triangle budgets.
 - `lua5.1 tests/industry.lua` exercises the synced economy and order handler with a stationary test world. It checks site ownership, construction damage, income, shortages, rally orders, refunds, blocked exits, fleet capacity and restart.
 - `lua5.1 tests/gait.lua` checks biped foot height, planted foot angles, stance speed and settling at rest on level ground.
@@ -178,7 +188,9 @@ This release covers two local skirmish maps, one shared roster and an AI opponen
 
 **Needle Pass** adapts the heightfield and ground texture of *Worm-Ridden Desert Needle Small 4.1* by qray and eronoobos under CC BY 3.0. See the [original source, license and changes](maps/NeedlePass.sdd/ATTRIBUTION.md). The extracted inputs are in `tools/terrain`. To extract them again, run `python3 tools/terrain/extract.py DIRECTORY` with the original SMF and SMT directory.
 
-[Zero-K's terraforming gadget](https://github.com/ZeroK-RTS/Zero-K/blob/master/LuaRules/Gadgets/unit_terraform.lua) informed the terrain tools. Caldera Command uses its own implementation in `LuaRules/earthworks.lua` with alloy costs and timed jobs. The movement configuration draws on [Beyond All Reason](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/master/gamedata/modrules.lua) and [Zero-K](https://github.com/ZeroK-RTS/Zero-K/blob/master/gamedata/modrules.lua). New installations enable advanced map shading, 8× terrain anisotropy, soft particles and 4096-pixel shadows.
+[Zero-K's terraforming gadget](https://github.com/ZeroK-RTS/Zero-K/blob/master/LuaRules/Gadgets/unit_terraform.lua) informed the terrain tools. Caldera Command uses its own implementation in `LuaRules/earthworks.lua` with alloy costs and timed jobs. The movement configuration draws on [Beyond All Reason](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/master/gamedata/modrules.lua) and [Zero-K](https://github.com/ZeroK-RTS/Zero-K/blob/master/gamedata/modrules.lua). New installations enable advanced map shading, 8× terrain anisotropy and 4096-pixel shadows. The game disables particle depth softening because it hid muzzle flashes, debris and smoke in the Linux software OpenGL test.
+
+The combat effects study used [Mechabellum footage](https://github.com/niinja2/mechabellum-vision/blob/main/demo/glavni_demo.mp4), [BAR gameplay screenshots](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/be63c5d9cbc9ee9513f9b0d2c6622f5009b56af8/singleplayer/scenarios/scenario011.jpg) and BAR's [launch](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/be63c5d9cbc9ee9513f9b0d2c6622f5009b56af8/effects/cannons.lua) and [impact](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/be63c5d9cbc9ee9513f9b0d2c6622f5009b56af8/effects/genericshellexplosion.lua) definitions. The new particles and shader effects are original. See BAR's [texture license manifest](https://github.com/beyond-all-reason/Beyond-All-Reason/blob/be63c5d9cbc9ee9513f9b0d2c6622f5009b56af8/bitmaps/LICENSE_MANIFEST.md) for the different reuse terms on its assets.
 
 The models, unit textures, Caldera Basin, portraits, synthesized soundtrack and effects were created for Caldera Command. The launchers obtain Recoil separately under its [upstream terms](https://github.com/beyond-all-reason/RecoilEngine). Rajdhani by Indian Type Foundry is bundled under the [SIL Open Font License](games/CalderaCommand.sdd/ui/OFL.txt). [meshoptimizer](https://github.com/zeux/meshoptimizer) is a build dependency.
 
